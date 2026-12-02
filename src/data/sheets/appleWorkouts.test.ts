@@ -69,10 +69,4 @@ describe('mergeAppleWorkouts', () => {
     const [record] = mergeAppleWorkouts([], [{ workout_id: '2026-11-10T06:48', type: 'Active Calories', duration_min: '42.217 min' }])
     expect(record).toMatchObject({ activity_type: 'workout', title: 'Workout', duration_min: '42.2' })
   })
-
-  it('keeps the name of a Hevy session sent by the Hevy sync', () => {
-    const [record] = mergeAppleWorkouts([], [{ workout_id: '2026-11-10T06:48', type: 'Hevy', title: 'Push Day', duration_min: '52.5' }])
-    expect(record.activity_type).toBe('strength_training')
-    expect(record.title).toBe('Push Day (Hevy)')
-  })
 })

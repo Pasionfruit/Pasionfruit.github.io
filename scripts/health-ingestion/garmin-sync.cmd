@@ -56,14 +56,6 @@ if errorlevel 1 (
   set FAILED=%FAILED% ingest_garmin_wellness.py
 )
 
-REM Hevy lifting sessions go to the db Worker table the site reads. With no
-REM HEVY_API_KEY in config.env this prints a skip line and exits 0.
-"%PYTHON%" "%HERE%ingest_hevy.py" --days 7 >> "%LOG%" 2>&1
-if errorlevel 1 (
-  echo   FAILED: ingest_hevy.py did not exit cleanly >> "%LOG%"
-  set FAILED=%FAILED% ingest_hevy.py
-)
-
 REM conhost exits 0 whatever this script returns, so the task's LastTaskResult
 REM reads 0 even on a failed run. The ntfy alert is what makes a broken sync
 REM visible without opening the log; the exit code only matters by hand.
