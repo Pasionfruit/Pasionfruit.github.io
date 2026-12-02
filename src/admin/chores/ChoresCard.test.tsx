@@ -94,7 +94,7 @@ describe('ChoresCard', () => {
     render(<ChoresCard title="Chores" idToken="t" />)
     await screen.findByText('Scoop litter')
     await user.click(screen.getByRole('button', { name: 'Mark Scoop litter done' }))
-    expect(mocks.saveChore).toHaveBeenCalledWith('t', expect.objectContaining({ id: '1', lastDone: '2026-11-05' }))
+    expect(mocks.saveChore).toHaveBeenCalledWith(expect.objectContaining({ id: '1', lastDone: '2026-11-05' }))
     expect(screen.queryByText(/Overdue/)).toBeNull()
   })
 
@@ -118,7 +118,7 @@ describe('ChoresCard', () => {
     await user.type(screen.getByLabelText('Repeat every N days'), '2')
     await user.click(screen.getByRole('button', { name: 'Update' }))
 
-    expect(mocks.saveChore).toHaveBeenCalledWith('t', {
+    expect(mocks.saveChore).toHaveBeenCalledWith({
       id: '2', name: 'Wipe everything', category: 'hygiene', intervalDays: 2, lastDone: '2026-11-04',
     })
     expect(screen.getByText('Wipe everything')).toBeTruthy()
@@ -132,7 +132,7 @@ describe('ChoresCard', () => {
     await screen.findByText('Scoop litter')
     await user.click(screen.getByRole('button', { name: 'Edit Scoop litter' }))
     await user.click(screen.getByRole('button', { name: 'Delete' }))
-    expect(mocks.deleteChore).toHaveBeenCalledWith('t', '1')
+    expect(mocks.deleteChore).toHaveBeenCalledWith('1')
     expect(screen.queryByText('Scoop litter')).toBeNull()
   })
 

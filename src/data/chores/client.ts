@@ -1,13 +1,11 @@
 /**
- * The home dashboard's chores, from the db Worker's `chores` table. Admin-only
- * both ways, so every call carries the dashboards' session.
+ * Recurring chores, kept on the homelab by the tasks server (services/tasks), which has
+ * no login: the tailnet is the gate. They used to live in the db Worker.
  */
 
-const DB_BASE_URL =
-  (import.meta.env.VITE_DB_BASE_URL as string | undefined)?.trim().replace(/\/+$/, '') ||
-  'https://db.abepasion.workers.dev'
+import { request } from '../localTasks/client'
 
-export const CHORE_CATEGORIES = ['kitchen', 'laundry', 'hygiene', 'cats', 'technical'] as const
+export const CHORE_CATEGORIES = ['kitchen', 'laundry', 'hygiene', 'cats', 'technical', 'other'] as const
 export type ChoreCategory = (typeof CHORE_CATEGORIES)[number]
 
 export const CHORE_CATEGORY_LABELS: Record<ChoreCategory, string> = {
@@ -16,6 +14,7 @@ export const CHORE_CATEGORY_LABELS: Record<ChoreCategory, string> = {
   hygiene: 'Hygiene',
   cats: 'Cats',
   technical: 'Technical',
+  other: 'Other',
 }
 
 export type Chore = {
@@ -31,60 +30,24 @@ export function isChoreCategory(value: string): value is ChoreCategory {
   return (CHORE_CATEGORIES as readonly string[]).includes(value)
 }
 
-async function failure(response: Response, fallback: string) {
-  const data = (await response.json().catch(() => null)) as { error?: string } | null
-  return new Error(data?.error || `${fallback}: ${response.status}`)
+export async function listChores(): Promise<Chore[]> {
+  const data = await request<{ chores?: Chore[] }>('/chores')
+  return (data.chores ?? []).filter((chore) => isChoreCategory(chore.category))
 }
 
-function headers(idToken: string) {
-  return { Authorization: `Bearer ${idToken}`, 'Content-Type': 'application/json' }
-}
-
-type ChoreRow = {
-  chore_id: string
-  name: string
-  category: string
-  interval_days: number
-  last_done: string
-}
-
-export async function listChores(idToken: string): Promise<Chore[]> {
-  const response = await fetch(`${DB_BASE_URL}/db/chores`, { headers: headers(idToken) })
-  if (!response.ok) throw await failure(response, 'Chores read failed')
-
-  const data = (await response.json()) as { rows?: ChoreRow[] }
-  return (data.rows ?? [])
-    .filter((row) => isChoreCategory(row.category))
-    .map((row) => ({
-      id: row.chore_id,
-      name: row.name,
-      category: row.category as ChoreCategory,
-      intervalDays: Number(row.interval_days) || 7,
-      lastDone: row.last_done ?? '',
-    }))
-}
-
-export async function saveChore(idToken: string, chore: Chore): Promise<void> {
-  const response = await fetch(`${DB_BASE_URL}/db/chores`, {
-    method: 'POST',
-    headers: headers(idToken),
+/** Creates the chore, or replaces it whole if its id exists. */
+export async function saveChore(chore: Chore): Promise<void> {
+  await request(`/chores/${encodeURIComponent(chore.id)}`, {
+    method: 'PUT',
     body: JSON.stringify({
-      chore_id: chore.id,
       name: chore.name,
       category: chore.category,
-      interval_days: chore.intervalDays,
-      last_done: chore.lastDone,
-      created_at: new Date().toISOString(),
+      intervalDays: chore.intervalDays,
+      lastDone: chore.lastDone,
     }),
   })
-  if (!response.ok) throw await failure(response, 'Saving the chore failed')
 }
 
-export async function deleteChore(idToken: string, id: string): Promise<void> {
-  const response = await fetch(`${DB_BASE_URL}/db/chores`, {
-    method: 'DELETE',
-    headers: headers(idToken),
-    body: JSON.stringify({ chore_id: id }),
-  })
-  if (!response.ok) throw await failure(response, 'Deleting the chore failed')
+export async function deleteChore(id: string): Promise<void> {
+  await request(`/chores/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }

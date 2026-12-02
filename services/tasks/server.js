@@ -20,6 +20,7 @@ import { createServer } from 'node:http'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, resolve } from 'node:path'
 
+import { deleteChore, readChores, saveChore } from './chores.js'
 import { fetchFinanceCalendar, fetchFinanceSummary } from './finance.js'
 import { createBlock, deleteBlock, deleteBlocksForTask, readBlocks, updateBlock } from './blocks.js'
 import { createTask, deleteTask, readTasks, TaskInputError, updateTask } from './store.js'
@@ -38,6 +39,8 @@ const HOST = process.env.HOST ?? '127.0.0.1'
 const DATA_FILE = resolve(process.env.TASKS_FILE ?? join(here, 'data', 'tasks.json'))
 // The hourly plan sits beside the tasks, so it lands in the same volume.
 const BLOCKS_FILE = resolve(process.env.BLOCKS_FILE ?? join(dirname(DATA_FILE), 'blocks.json'))
+// Recurring chores, in the same volume.
+const CHORES_FILE = resolve(process.env.CHORES_FILE ?? join(dirname(DATA_FILE), 'chores.json'))
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? 'https://abepasion.com,http://localhost:5173')
   .split(',')
   .map((value) => value.trim().replace(/\/+$/, ''))
@@ -51,7 +54,7 @@ function corsHeaders(request) {
   const origin = request.headers.origin ?? ''
   const headers = {
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
     'Access-Control-Max-Age': '86400',
     // Chrome asks before a public https page may reach a private address (this machine).
     'Access-Control-Allow-Private-Network': 'true',
@@ -151,6 +154,20 @@ export async function handle(request, response) {
       return deleteBlock(BLOCKS_FILE, blockMatch[1])
         ? send(request, response, 204)
         : send(request, response, 404, { error: 'No such block.' })
+    }
+
+    // Recurring chores. PUT creates or replaces the whole chore under the id in the path.
+    if (path === '/chores' && request.method === 'GET') {
+      return send(request, response, 200, { chores: readChores(CHORES_FILE) })
+    }
+    const choreMatch = /^\/chores\/([\w-]+)$/.exec(path)
+    if (choreMatch && request.method === 'PUT') {
+      return send(request, response, 200, { chore: saveChore(CHORES_FILE, choreMatch[1], await readBody(request)) })
+    }
+    if (choreMatch && request.method === 'DELETE') {
+      return deleteChore(CHORES_FILE, choreMatch[1])
+        ? send(request, response, 204)
+        : send(request, response, 404, { error: 'No such chore.' })
     }
 
     if (path === '/food/today' && request.method === 'GET') {

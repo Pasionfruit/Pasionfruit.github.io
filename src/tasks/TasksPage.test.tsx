@@ -16,14 +16,17 @@ const api = vi.hoisted(() => ({
   deleteBlock: vi.fn(),
 }))
 const sheets = vi.hoisted(() => ({ getTrainingRecords: vi.fn(), getGarminHealth: vi.fn() }))
-const choresApi = vi.hoisted(() => ({ listChores: vi.fn(), saveChore: vi.fn() }))
+const choresApi = vi.hoisted(() => ({ listChores: vi.fn(), saveChore: vi.fn(), deleteChore: vi.fn() }))
 
 vi.mock('../data/localTasks/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/localTasks/client')>()),
   ...api,
 }))
 vi.mock('../data/sheets/repositories', () => sheets)
-vi.mock('../data/chores/client', () => choresApi)
+vi.mock('../data/chores/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../data/chores/client')>()),
+  ...choresApi,
+}))
 
 import { TasksServerOffline } from '../data/localTasks/client'
 import { todayKey, tomorrowKey } from '../data/todoist/dates'
@@ -292,7 +295,7 @@ describe('chores', () => {
 
     await user.click(screen.getByRole('button', { name: 'Mark Vacuum done' }))
 
-    expect(choresApi.saveChore).toHaveBeenCalledWith('session-token', { ...vacuum, lastDone: localDayKey(new Date()) })
+    expect(choresApi.saveChore).toHaveBeenCalledWith({ ...vacuum, lastDone: localDayKey(new Date()) })
     await waitFor(() => expect(screen.queryByText('Vacuum')).toBeNull())
   })
 
@@ -431,5 +434,25 @@ describe('when the tasks server is off', () => {
     expect(within(region('Hourly plan')).getByText(/tasks server is off/)).toBeTruthy()
     expect((within(region('Hourly plan')).getByRole('button', { name: 'Add block' }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: 'Add task' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe('managing chores', () => {
+  it('opens the chore manager under Chores, and re-reads the chores after one is added', async () => {
+    const user = userEvent.setup()
+    choresApi.listChores.mockResolvedValue([{ id: 'c1', name: 'Vacuum', category: 'kitchen', intervalDays: 7, lastDone: '' }])
+    renderPage()
+    await within(await screen.findByRole('region', { name: 'Chores' })).findByText('Vacuum')
+    expect(screen.queryByRole('button', { name: 'Add a chore' })).toBeNull()
+
+    await user.click(screen.getByText('Manage recurring chores'))
+    expect(await screen.findByRole('heading', { name: 'Recurring chores' })).toBeTruthy()
+    const before = choresApi.listChores.mock.calls.length
+    await user.click(screen.getByRole('button', { name: 'Add a chore' }))
+    await user.type(screen.getByLabelText('Chore name'), 'Water plants')
+    await user.click(screen.getByRole('button', { name: 'Add chore' }))
+
+    await waitFor(() => expect(choresApi.saveChore).toHaveBeenCalledWith(expect.objectContaining({ name: 'Water plants' })))
+    await waitFor(() => expect(choresApi.listChores.mock.calls.length).toBeGreaterThan(before))
   })
 })

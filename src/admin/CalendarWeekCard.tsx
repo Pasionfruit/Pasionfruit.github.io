@@ -10,10 +10,13 @@ import { dayKey, eventDayKeys, eventTimeLabelForDay } from './calendarDays'
 import { getCalendarEvents, type CalendarEventRecord } from '../data/sheets/repositories'
 import type { ConnectionStatus } from './integrations/types'
 import type { LocalTask } from '../data/localTasks/client'
+import type { Chore } from '../data/chores/client'
 import { useLocalTasks } from '../tasks/useLocalTasks'
 import { AddLocalTaskForm } from '../tasks/AddLocalTaskForm'
 import { sortOpenTasks } from '../tasks/taskDay'
 import { useFinance, useFinanceMonth } from '../finance/useFinance'
+import { useChores } from '../tasks/useDayData'
+import { choreDueDay } from './chores/choreStatus'
 import { isFilled, useMealPlan } from './meals/mealPlan'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -95,6 +98,7 @@ export function CalendarWeekCard({
   const store = useLocalTasks()
   const tasks = store.tasks
   const [showMoney, setShowMoney] = useState(false)
+  const choreStore = useChores(0)
   const financeDays = useFinanceMonth(`${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`)
   // Today is selected on arrival, so the day's activity is on screen without a tap.
   const [selectedDayKey, setSelectedDayKey] = useState<string | null>(() => dayKey(new Date()))
@@ -156,6 +160,17 @@ export function CalendarWeekCard({
     return map
   }, [tasks])
 
+  // Each recurring chore sits on the day it next falls due; one already overdue or never done sits on today.
+  const choresByDay = useMemo(() => {
+    const map: Record<string, Chore[]> = {}
+    const today = dayKey(new Date())
+    for (const chore of choreStore.chores) {
+      const key = choreDueDay(chore, today)
+      ;(map[key] ??= []).push(chore)
+    }
+    return map
+  }, [choreStore.chores])
+
   const eventsByDay = useMemo(() => {
     const map: Record<string, CalendarEventRecord[]> = {}
 
@@ -211,6 +226,7 @@ export function CalendarWeekCard({
     return map
   }, [finance.summary])
   const selectedMoney = selectedDayKey ? moneyByDay.get(selectedDayKey) : undefined
+  const selectedChores = selectedDayKey ? (choresByDay[selectedDayKey] ?? []) : []
   const selectedDue = selectedDayKey ? (dueByDay[selectedDayKey] ?? []) : []
 
   return (
@@ -308,6 +324,7 @@ export function CalendarWeekCard({
                   const key = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
                   const dayEvents = eventsByDay[key] ?? []
                   const dayTasks = tasksByDay[key] ?? []
+                  const dayChores = choresByDay[key] ?? []
                   const hasMoney = moneyByDay.has(key) || (dueByDay[key]?.length ?? 0) > 0
                   const hasEvents = dayEvents.length > 0
 
@@ -326,7 +343,7 @@ export function CalendarWeekCard({
                       }
                     >
                       <span>{day}</span>
-                      {hasEvents || dayTasks.length > 0 || hasMoney ? (
+                      {hasEvents || dayTasks.length > 0 || dayChores.length > 0 || hasMoney ? (
                         <span className="calendar-event-dots" aria-hidden="true">
                           {dayEvents.slice(0, 2).map((event, dotIndex) => (
                             <span
@@ -334,7 +351,7 @@ export function CalendarWeekCard({
                               className={`calendar-event-dot source-${event.source}`}
                             />
                           ))}
-                          {dayTasks.length > 0 ? <span className="calendar-event-dot source-task" /> : null}
+                          {dayTasks.length > 0 || dayChores.length > 0 ? <span className="calendar-event-dot source-task" /> : null}
                           {hasMoney ? <span className="calendar-event-dot source-finance" /> : null}
                         </span>
                       ) : null}
@@ -387,6 +404,29 @@ export function CalendarWeekCard({
                 defaultSection="work"
                 defaultDue={selectedDayKey}
               />
+
+              {selectedChores.length > 0 ? (
+                <>
+                  <h5 className="calendar-dialog-section">Chores</h5>
+                  <ul className="admin-calendar-day-list calendar-day-tasks">
+                    {selectedChores.map((chore) => (
+                      <li key={chore.id} className="source-task">
+                        {selectedDayKey === todayKey ? (
+                          <button
+                            type="button"
+                            className="task-check"
+                            data-priority="4"
+                            aria-label={`Mark ${chore.name} done`}
+                            onClick={() => void choreStore.markDone(chore)}
+                          />
+                        ) : null}
+                        <span className="calendar-event-title">{chore.name}</span>
+                        <span className="calendar-event-source">every {chore.intervalDays} days</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
 
               {selectedMoney || selectedDue.length > 0 ? (
                 <>
@@ -454,7 +494,7 @@ export function CalendarWeekCard({
                 </>
               ) : null}
 
-              {selectedEvents.length === 0 && selectedTasks.length === 0 && selectedMeals.length === 0 && !selectedMoney && selectedDue.length === 0 ? (
+              {selectedEvents.length === 0 && selectedTasks.length === 0 && selectedMeals.length === 0 && selectedChores.length === 0 && !selectedMoney && selectedDue.length === 0 ? (
                 <p className="sheets-meta">Nothing scheduled.</p>
               ) : null}
             </section>

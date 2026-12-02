@@ -1399,3 +1399,18 @@ span.task-check::before {
     flex: 1 0 100%;
   }
 }
+
+.tasks-manage {
+  margin-top: 0.6rem;
+}
+
+.tasks-manage > summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  padding: 0.3rem 0;
+}
+
+.tasks-manage[open] > summary {
+  margin-bottom: 0.5rem;
+}

@@ -24,7 +24,7 @@ const settled = <T,>(result: PromiseSettledResult<T>): T | null => (result.statu
  * a missing one comes back null (or empty) and its card says so, the rest still show.
  * Loading is derived from the refresh key, so a refresh shows loading rather than stale numbers.
  */
-export function useOverview(idToken: string, today: string) {
+export function useOverview(today: string) {
   const [refreshKey, setRefreshKey] = useState(0)
   const [state, setState] = useState<State | null>(null)
 
@@ -36,7 +36,7 @@ export function useOverview(idToken: string, today: string) {
       getGarminHealth(),
       listLocalTasks(),
       getPlannedMeals(today),
-      listChores(idToken),
+      listChores(),
     ]).then(([wellness, training, garmin, tasks, meals, chores]) => {
       if (cancelled) return
       setState({
@@ -54,7 +54,7 @@ export function useOverview(idToken: string, today: string) {
     return () => {
       cancelled = true
     }
-  }, [idToken, today, refreshKey])
+  }, [today, refreshKey])
 
   const refresh = useCallback(() => setRefreshKey((key) => key + 1), [])
   return { data: state?.key === refreshKey ? state.data : null, refresh }

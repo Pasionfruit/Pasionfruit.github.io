@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import type { Chore } from '../../data/chores/client'
+import { ChoresCard } from '../../admin/chores/ChoresCard'
 import { choreStatus, needsAttention, sortChores, warningLabel } from '../../admin/chores/choreStatus'
 import type { LocalTasksStore } from '../useLocalTasks'
 import { LocalTaskList } from './LocalTaskList'
@@ -17,6 +19,8 @@ export function ChoresSection({
   error,
   isLoading,
   onMarkDone,
+  idToken,
+  onChoresChanged,
 }: {
   store: LocalTasksStore
   date: string
@@ -25,7 +29,12 @@ export function ChoresSection({
   error: string
   isLoading: boolean
   onMarkDone: (chore: Chore) => void
+  /** For the chore card's backlog, which is still kept in the db Worker. */
+  idToken: string
+  /** After a chore is added, edited or removed in the manager, so this list can re-read. */
+  onChoresChanged: () => void
 }) {
+  const [managing, setManaging] = useState(false)
   const isToday = date === today
   const due = sortChores(
     chores.filter((chore) => needsAttention(chore, date)),
@@ -72,6 +81,11 @@ export function ChoresSection({
       </ul>
 
       <LocalTaskList key={date} section="chores" store={store} date={date} today={today} />
+
+      <details className="tasks-manage" onToggle={(event) => setManaging((event.currentTarget as HTMLDetailsElement).open)}>
+        <summary>Manage recurring chores</summary>
+        {managing ? <ChoresCard title="Recurring chores" idToken={idToken} onChange={onChoresChanged} /> : null}
+      </details>
     </>
   )
 }

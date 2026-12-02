@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Chore } from '../../data/chores/client'
-import { choreCadence, choreStatus, lastDoneLabel, sortChores, warningLabel } from './choreStatus'
+import { choreCadence, choreDueDay, choreStatus, lastDoneLabel, sortChores, warningLabel } from './choreStatus'
 
 const chore = (over: Partial<Chore>): Chore => ({
   id: 'c', name: 'Dishes', category: 'kitchen', intervalDays: 3, lastDone: '', ...over,
@@ -54,5 +54,18 @@ describe('choreCadence', () => {
     expect(choreCadence(chore({ intervalDays: 7 }))).toBe('weekly')
     expect(choreCadence(chore({ intervalDays: 30 }))).toBe('monthly')
     expect(choreCadence(chore({ intervalDays: 60 }))).toBe('monthly')
+  })
+})
+
+describe('choreDueDay', () => {
+  const chore = (lastDone: string, intervalDays = 7): Chore => ({ id: 'c', name: 'Vacuum', category: 'other', intervalDays, lastDone })
+
+  it('is the last-done day plus the interval, across a month end', () => {
+    expect(choreDueDay(chore('2026-11-28', 7), '2026-12-02')).toBe('2026-12-05')
+  })
+
+  it('is today when never done or already overdue', () => {
+    expect(choreDueDay(chore(''), '2026-12-02')).toBe('2026-12-02')
+    expect(choreDueDay(chore('2026-11-01', 7), '2026-12-02')).toBe('2026-12-02')
   })
 })

@@ -96,14 +96,14 @@ export function useTraining(date: string, refreshKey: number) {
 }
 
 /** The recurring chores, from the db Worker; marking one done stamps today as its last-done date. */
-export function useChores(idToken: string, refreshKey: number) {
+export function useChores(refreshKey: number) {
   const [chores, setChores] = useState<Chore[]>([])
   const [loadedFor, setLoadedFor] = useState<number | null>(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
     let cancelled = false
-    listChores(idToken)
+    listChores()
       .then((rows) => {
         if (cancelled) return
         setChores(rows)
@@ -118,7 +118,7 @@ export function useChores(idToken: string, refreshKey: number) {
     return () => {
       cancelled = true
     }
-  }, [idToken, refreshKey])
+  }, [refreshKey])
 
   const markDone = useCallback(
     async (chore: Chore) => {
@@ -126,14 +126,14 @@ export function useChores(idToken: string, refreshKey: number) {
       const snapshot = chores
       setChores((prev) => prev.map((row) => (row.id === chore.id ? next : row)))
       try {
-        await saveChore(idToken, next)
+        await saveChore(next)
         setError('')
       } catch (caught) {
         setChores(snapshot)
         setError(message(caught, 'Could not save the chore.'))
       }
     },
-    [chores, idToken],
+    [chores],
   )
 
   return { chores, error, isLoading: loadedFor !== refreshKey, markDone }

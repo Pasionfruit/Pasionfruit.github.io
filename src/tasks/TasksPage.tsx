@@ -44,7 +44,7 @@ function Section({ section, count, children }: { section: TaskSection; count: nu
  * hourly blocks live in files on the homelab, served by services/tasks.
  */
 export function TasksPage({ idToken = '' }: { idToken?: string }) {
-  // idToken is only for Chores, which still come from the db Worker; the tasks server needs no login.
+  // idToken is only for the chore manager's backlog, which is still in the db Worker; the tasks server needs no login.
   const store = useLocalTasks()
   const [filter, setFilter] = useState<TypeFilter>('all')
   const [day, setDay] = useState<Day>('today')
@@ -56,7 +56,7 @@ export function TasksPage({ idToken = '' }: { idToken?: string }) {
 
   const food = useMeals(date, online, refreshKey)
   const training = useTraining(date, refreshKey)
-  const chores = useChores(idToken, refreshKey)
+  const chores = useChores(refreshKey)
   const plan = useDayBlocks(date, online, refreshKey)
 
   const dueChores = useMemo(
@@ -216,6 +216,8 @@ export function TasksPage({ idToken = '' }: { idToken?: string }) {
               error={chores.error}
               isLoading={chores.isLoading}
               onMarkDone={(chore) => void chores.markDone(chore)}
+              idToken={idToken}
+              onChoresChanged={() => setRefreshKey((key) => key + 1)}
             />
           </Section>
         ) : null}

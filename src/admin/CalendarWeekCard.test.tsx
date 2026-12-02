@@ -17,6 +17,13 @@ const local = vi.hoisted(() => ({
   request: vi.fn(),
 }))
 
+const choresApi = vi.hoisted(() => ({ listChores: vi.fn(), saveChore: vi.fn() }))
+
+vi.mock('../data/chores/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../data/chores/client')>()),
+  ...choresApi,
+}))
+
 vi.mock('../data/localTasks/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/localTasks/client')>()),
   ...local,
@@ -45,6 +52,8 @@ beforeEach(() => {
   vi.stubEnv('VITE_SHEETS_API_BASE_URL', 'https://script.google.com/macros/s/test/exec')
   calendarMocks.getCalendarEvents.mockResolvedValue({ events: [], errors: [], appleConfigured: true })
   local.listLocalTasks.mockResolvedValue([])
+  choresApi.listChores.mockResolvedValue([])
+  choresApi.saveChore.mockResolvedValue(undefined)
   local.createLocalTask.mockImplementation(async (draft) => task({ id: 'new-1', ...draft }))
   local.updateLocalTask.mockImplementation(async (id, patch) => task({ id, ...patch }))
   // The finance app is off unless a test says otherwise.
@@ -141,6 +150,16 @@ describe('CalendarWeekCard', () => {
 
     await user.click(screen.getByRole('button', { name: 'Complete Standup notes' }))
     await waitFor(() => expect(local.updateLocalTask).toHaveBeenCalledWith('today-1', { done: true }))
+  })
+
+  it('puts a recurring chore on the day it falls due, and ticks it off on today', async () => {
+    const user = userEvent.setup()
+    choresApi.listChores.mockResolvedValue([{ id: 'c1', name: 'Vacuum', category: 'other', intervalDays: 7, lastDone: '' }])
+    render(<CalendarWeekCard title="Calendar and Weather" idToken="token" weather={noWeather} />)
+
+    expect(await screen.findByText('Vacuum')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Mark Vacuum done' }))
+    await waitFor(() => expect(choresApi.saveChore).toHaveBeenCalledWith(expect.objectContaining({ id: 'c1', lastDone: todayKey() })))
   })
 
   it('rolls an overdue task onto today', async () => {

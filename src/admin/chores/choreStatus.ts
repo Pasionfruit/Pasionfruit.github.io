@@ -31,6 +31,22 @@ export function choreStatus(chore: Chore, today: string): ChoreStatus {
   return { daysSince, daysOverdue, state }
 }
 
+/** Adds days to a YYYY-MM-DD key, in local time so a DST change cannot shift it. */
+function addDaysToDay(key: string, days: number) {
+  const [y, m, d] = key.split('-').map(Number)
+  return localDayKey(new Date(y, m - 1, d + days))
+}
+
+/**
+ * The day a chore next falls due: its last-done day plus its interval. One never done,
+ * or already overdue, is due today, because that is when it can still be done.
+ */
+export function choreDueDay(chore: Chore, today: string) {
+  if (!chore.lastDone) return today
+  const due = addDaysToDay(chore.lastDone, chore.intervalDays)
+  return due < today ? today : due
+}
+
 export function lastDoneLabel(status: ChoreStatus) {
   if (status.daysSince === null) return 'Never done'
   if (status.daysSince <= 0) return 'Done today'

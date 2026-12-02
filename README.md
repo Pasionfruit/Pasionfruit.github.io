@@ -432,7 +432,14 @@ npm run tasks:server                                 # http://127.0.0.1:4177
   behind the `ts-tasks` Tailscale sidecar at `https://tasks.<tailnet>.ts.net`; set that as the repo
   variable `VITE_TASKS_API_URL` for the deployed site. Without it the site calls
   `http://127.0.0.1:4177`, which is `npm run tasks:server` on the same PC (a phone cannot reach that).
-- Tasks and blocks are two JSON files (`tasks.json`, `blocks.json`) in the data volume.
+- Tasks, blocks and recurring chores are three JSON files (`tasks.json`, `blocks.json`, `chores.json`) in the data volume.
+- **Chores** are kept here, not in the db Worker or Todoist: a name, a category and "every N days" from the day it was last done. Under Tasks, pick the Chores filter and open **Manage recurring chores** to add, edit or delete them; they also show on the Calendar on the day they next fall due. To bring them over from Todoist once:
+  ```bash
+  td task list --all --filter recurring --json --full > recurring.json
+  node services/tasks/import-todoist.js recurring.json           # preview, writes nothing
+  node services/tasks/import-todoist.js recurring.json --write   # create them
+  ```
+  Plain intervals import ("every week" is 7 days, "every 2 weeks" 14). A day of the week or month is flagged `~`: the chore keeps its next due date but forgets which day. Yearly dates (birthdays) are left out. Re-running never overwrites a chore already imported.
 - The Finance tab reads `GET /finance/summary`, which fetches the finance app's `/api/overview`
   (`FINANCE_API_URL`, `http://host.docker.internal:8340` in the compose file) server to server and
   passes on only a trimmed summary: no accounts, transactions, history or error text. Read-only.

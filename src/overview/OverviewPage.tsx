@@ -30,7 +30,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
  */
 export function OverviewPage({ idToken = '' }: { idToken?: string }) {
   const today = todayKey()
-  const { data, refresh } = useOverview(idToken, today)
+  const { data, refresh } = useOverview(today)
   const [showHeadlines, setShowHeadlines] = useState(false)
 
   const sleep = data ? latestSleep(data.wellness) : null

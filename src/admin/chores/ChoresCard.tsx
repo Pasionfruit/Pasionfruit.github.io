@@ -31,7 +31,17 @@ type View = 'chores' | 'backlog'
  * Recurring household chores. Each has a category and a "every N days" interval;
  * the card shows when it was last done and warns when it is past due.
  */
-export function ChoresCard({ title, idToken }: { title: string; idToken: string }) {
+export function ChoresCard({
+  title,
+  idToken,
+  onChange,
+}: {
+  title: string
+  /** For the backlog, which is still kept in the db Worker. Chores no longer need a login. */
+  idToken: string
+  /** Called after a chore is added, edited, ticked or deleted, so a list elsewhere can re-read. */
+  onChange?: () => void
+}) {
   const [chores, setChores] = useState<Chore[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -46,7 +56,7 @@ export function ChoresCard({ title, idToken }: { title: string; idToken: string 
 
   useEffect(() => {
     let cancelled = false
-    listChores(idToken)
+    listChores()
       .then((rows) => {
         if (!cancelled) setChores(rows)
       })
@@ -59,7 +69,7 @@ export function ChoresCard({ title, idToken }: { title: string; idToken: string 
     return () => {
       cancelled = true
     }
-  }, [idToken])
+  }, [])
 
   // A tab left open past midnight should not keep yesterday's overdue maths.
   useEffect(() => {
@@ -74,13 +84,14 @@ export function ChoresCard({ title, idToken }: { title: string; idToken: string 
       setChores((current) => current.map((c) => (c.id === chore.id ? next : c)))
       setError('')
       try {
-        await saveChore(idToken, next)
+        await saveChore(next)
+        onChange?.()
       } catch (caught) {
         setChores((current) => current.map((c) => (c.id === chore.id ? chore : c)))
         setError(caught instanceof Error ? caught.message : 'The chore could not be saved.')
       }
     },
-    [idToken],
+    [onChange],
   )
 
   const remove = useCallback(
@@ -89,13 +100,14 @@ export function ChoresCard({ title, idToken }: { title: string; idToken: string 
       setEditingId(null)
       setError('')
       try {
-        await deleteChore(idToken, chore.id)
+        await deleteChore(chore.id)
+        onChange?.()
       } catch (caught) {
         setChores((current) => [...current, chore])
         setError(caught instanceof Error ? caught.message : 'The chore could not be deleted.')
       }
     },
-    [idToken],
+    [onChange],
   )
 
   const update = useCallback(
@@ -105,13 +117,14 @@ export function ChoresCard({ title, idToken }: { title: string; idToken: string 
       setEditingId(null)
       setError('')
       try {
-        await saveChore(idToken, chore)
+        await saveChore(chore)
+        onChange?.()
       } catch (caught) {
         if (previous) setChores((current) => current.map((c) => (c.id === chore.id ? previous : c)))
         setError(caught instanceof Error ? caught.message : 'The chore could not be updated.')
       }
     },
-    [idToken, chores],
+    [chores, onChange],
   )
 
   const add = useCallback(
@@ -120,13 +133,14 @@ export function ChoresCard({ title, idToken }: { title: string; idToken: string 
       setAdding(false)
       setError('')
       try {
-        await saveChore(idToken, chore)
+        await saveChore(chore)
+        onChange?.()
       } catch (caught) {
         setChores((current) => current.filter((c) => c.id !== chore.id))
         setError(caught instanceof Error ? caught.message : 'The chore could not be added.')
       }
     },
-    [idToken],
+    [onChange],
   )
 
   const sorted = useMemo(() => sortChores(chores, today), [chores, today])
