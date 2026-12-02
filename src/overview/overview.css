@@ -18,3 +18,16 @@
 .overview-bar span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .overview-headlines > summary { cursor: pointer; color: var(--text-muted); font-size: 0.85rem; padding: 0.4rem 0; }
 .overview-headlines[open] > summary { margin-bottom: 0.6rem; }
+
+.news-carousel-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.news-carousel-controls { display: flex; align-items: center; gap: 0.4rem; }
+.news-carousel-dots { display: flex; gap: 0.35rem; }
+.news-carousel-dot { width: 0.55rem; height: 0.55rem; padding: 0; border: 0; border-radius: 50%; background: var(--border); cursor: pointer; }
+.news-carousel-dot.is-active { background: var(--accent); }
+.news-slide[hidden] { display: none; }
+.news-slide-title { margin: 0.2rem 0 0.5rem; font-size: 1rem; }
+.news-slide-sub { font-weight: 400; font-size: 0.82rem; color: var(--text-muted); }
+.news-slide-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.news-slide-list a { color: var(--text-strong); font-weight: 600; text-decoration: none; }
+.news-slide-list a:hover { text-decoration: underline; }
+.news-slide-meta { display: block; margin-top: 0.1rem; font-size: 0.78rem; color: var(--text-muted); }

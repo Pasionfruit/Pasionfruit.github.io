@@ -111,3 +111,85 @@ export async function fetchFinanceCalendar(baseUrl, month, fetchImpl = fetch) {
     return { status: 502, payload: { error: 'The finance app sent something unreadable.' } }
   }
 }
+
+const MAX_PER_PAGE = 20
+
+const intInRange = (value, fallback, min, max) => {
+  const parsed = Number.parseInt(value, 10)
+  return Number.isInteger(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback
+}
+
+/**
+ * A bank's description with the account digits and reference numbers taken out: banks put
+ * the last digits of an account or a transaction number in the text ("TRANSFER FROM CHK ...2050
+ * TRANSACTION#: 3174"), and those must not leave this machine.
+ */
+export function scrubName(value) {
+  return text(value)
+    .replace(/\.{2,}\s*\d+/g, '')
+    .replace(/\b(transaction|trans|ref|reference|confirmation|conf|id)\s*(#|no\.?)?\s*:?\s*[\w-]*\d[\w-]*/gi, '')
+    .replace(/#\s*\w*\d\w*/g, '')
+    .replace(/-?\b\d{4,}\b/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/[\s:,-]+$/, '')
+    .trim()
+}
+
+/** One page of recent transactions as date, name, amount and category: no account, institution, card digits or notes. */
+export function summarizeTransactions(reply) {
+  const rows = Array.isArray(reply?.rows) ? reply.rows : []
+  return {
+    total: number(reply?.total) ?? 0,
+    page: number(reply?.page) ?? 1,
+    perPage: number(reply?.per_page) ?? rows.length,
+    rows: rows.map((row) => ({
+      date: text(row.date),
+      name: scrubName(row.merchant_name) || scrubName(row.name),
+      amount: number(row.amount),
+      category: text(row.category_label),
+      pending: Boolean(row.pending),
+    })),
+  }
+}
+
+/** The savings goals as title, target, saved, target date and status, without the deposit history or its notes. */
+export function summarizeGoals(reply) {
+  const goals = Array.isArray(reply?.goals) ? reply.goals : []
+  return {
+    goals: goals.map((goal) => ({
+      title: text(goal.title),
+      target: number(goal.amount),
+      saved: number(goal.saved) ?? 0,
+      date: text(goal.date),
+      left: number(goal.left),
+      status: text(goal.status),
+    })),
+  }
+}
+
+async function readFinance(baseUrl, path, summarize, fetchImpl) {
+  if (!baseUrl) return { status: 503, payload: { error: 'Finance is not configured (FINANCE_API_URL).' } }
+  let upstream
+  try {
+    upstream = await fetchImpl(`${baseUrl}${path}`, { signal: AbortSignal.timeout(8000) })
+  } catch {
+    return { status: 502, payload: { error: 'Could not reach the finance app.' } }
+  }
+  if (!upstream.ok) return { status: 502, payload: { error: `The finance app answered ${upstream.status}.` } }
+  try {
+    return { status: 200, payload: summarize(await upstream.json()) }
+  } catch {
+    return { status: 502, payload: { error: 'The finance app sent something unreadable.' } }
+  }
+}
+
+/** Recent transactions, newest first, a page at a time (at most 20 a page). */
+export function fetchFinanceTransactions(baseUrl, page, perPage, fetchImpl = fetch) {
+  const p = intInRange(page, 1, 1, 10000)
+  const size = intInRange(perPage, 7, 1, MAX_PER_PAGE)
+  return readFinance(baseUrl, `/api/transactions?page=${p}&per_page=${size}`, summarizeTransactions, fetchImpl)
+}
+
+export function fetchFinanceGoals(baseUrl, fetchImpl = fetch) {
+  return readFinance(baseUrl, '/api/goals', summarizeGoals, fetchImpl)
+}

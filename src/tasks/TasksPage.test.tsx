@@ -91,7 +91,7 @@ const activity = (id: string, title: string, minutes: string, date = TODAY) => (
 })
 
 function renderPage() {
-  return render(<TasksPage idToken="session-token" />)
+  return render(<TasksPage />)
 }
 
 const region = (name: string) => screen.getByRole('region', { name })

@@ -10,3 +10,9 @@
 .finance-sub { margin: 0.2rem 0 0; font-size: 0.85rem; opacity: 0.75; }
 .finance-list { list-style: none; margin: 0.4rem 0 0; padding: 0; display: grid; gap: 0.4rem; }
 .finance-list li { display: flex; justify-content: space-between; gap: 1rem; }
+
+.finance-card-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.finance-pager { display: flex; align-items: center; gap: 0.4rem; }
+.finance-block { display: block; }
+.finance-goals { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.8rem; }
+.finance-goal-head { display: flex; justify-content: space-between; gap: 1rem; font-weight: 600; }

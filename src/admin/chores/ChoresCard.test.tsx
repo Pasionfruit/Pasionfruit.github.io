@@ -5,12 +5,6 @@ import userEvent from '@testing-library/user-event'
 
 const mocks = vi.hoisted(() => ({ listChores: vi.fn(), saveChore: vi.fn(), deleteChore: vi.fn() }))
 
-vi.mock('../../data/backlog/client', () => ({
-  listBacklog: vi.fn(async () => []),
-  saveBacklogItem: vi.fn(),
-  deleteBacklogItem: vi.fn(),
-}))
-
 vi.mock('../../data/chores/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../data/chores/client')>()),
   ...mocks,
@@ -37,7 +31,7 @@ afterEach(() => {
 
 describe('ChoresCard', () => {
   it('shows last completed and an overdue warning', async () => {
-    render(<ChoresCard title="Chores" idToken="t" />)
+    render(<ChoresCard title="Chores" />)
     const row = (await screen.findByText('Scoop litter')).closest('li') as HTMLElement
     expect(within(row).getByText('Overdue by 3 days')).toBeTruthy()
     expect(within(row).getByText(/Done 4 days ago/)).toBeTruthy()
@@ -47,7 +41,7 @@ describe('ChoresCard', () => {
 
   it('filters by category', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    render(<ChoresCard title="Chores" idToken="t" />)
+    render(<ChoresCard title="Chores" />)
     await screen.findByText('Scoop litter')
     await user.click(screen.getByRole('button', { name: 'Filter by category' }))
     await user.click(screen.getByRole('button', { name: 'Kitchen' }))
@@ -57,7 +51,7 @@ describe('ChoresCard', () => {
 
   it('combines a time filter with a category filter', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    render(<ChoresCard title="Chores" idToken="t" />)
+    render(<ChoresCard title="Chores" />)
     await screen.findByText('Scoop litter')
     expect(screen.queryByRole('group', { name: 'Time options' })).toBeNull()
 
@@ -78,7 +72,7 @@ describe('ChoresCard', () => {
 
   it('needs-attention view shows only overdue or never-done chores', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    render(<ChoresCard title="Chores" idToken="t" />)
+    render(<ChoresCard title="Chores" />)
     await screen.findByText('Scoop litter')
     const toggle = screen.getByRole('button', { name: /Needs attention/ })
     expect(within(toggle).getByText('1')).toBeTruthy()
@@ -91,7 +85,7 @@ describe('ChoresCard', () => {
 
   it('marking done saves today and clears the warning', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    render(<ChoresCard title="Chores" idToken="t" />)
+    render(<ChoresCard title="Chores" />)
     await screen.findByText('Scoop litter')
     await user.click(screen.getByRole('button', { name: 'Mark Scoop litter done' }))
     expect(mocks.saveChore).toHaveBeenCalledWith(expect.objectContaining({ id: '1', lastDone: '2026-11-05' }))
@@ -100,7 +94,7 @@ describe('ChoresCard', () => {
 
   it('edits name, category and frequency, and cancel discards the changes', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    render(<ChoresCard title="Chores" idToken="t" />)
+    render(<ChoresCard title="Chores" />)
     await screen.findByText('Scoop litter')
 
     await user.click(screen.getByRole('button', { name: 'Edit Wipe counters' }))
@@ -128,7 +122,7 @@ describe('ChoresCard', () => {
   it('deletes from the editor', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     mocks.deleteChore.mockResolvedValue(undefined)
-    render(<ChoresCard title="Chores" idToken="t" />)
+    render(<ChoresCard title="Chores" />)
     await screen.findByText('Scoop litter')
     await user.click(screen.getByRole('button', { name: 'Edit Scoop litter' }))
     await user.click(screen.getByRole('button', { name: 'Delete' }))
@@ -136,15 +130,4 @@ describe('ChoresCard', () => {
     expect(screen.queryByText('Scoop litter')).toBeNull()
   })
 
-  it('switches to the backlog view and back', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    render(<ChoresCard title="Chores" idToken="t" />)
-    await screen.findByText('Scoop litter')
-    await user.click(screen.getByRole('button', { name: 'Backlog' }))
-    expect(screen.getByLabelText('New backlog item')).toBeTruthy()
-    expect(screen.queryByText('Scoop litter')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Add a chore' })).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Chores' }))
-    expect(screen.getByText('Scoop litter')).toBeTruthy()
-  })
 })

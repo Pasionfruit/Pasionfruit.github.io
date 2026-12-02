@@ -19,7 +19,6 @@ export function ChoresSection({
   error,
   isLoading,
   onMarkDone,
-  idToken,
   onChoresChanged,
 }: {
   store: LocalTasksStore
@@ -29,8 +28,6 @@ export function ChoresSection({
   error: string
   isLoading: boolean
   onMarkDone: (chore: Chore) => void
-  /** For the chore card's backlog, which is still kept in the db Worker. */
-  idToken: string
   /** After a chore is added, edited or removed in the manager, so this list can re-read. */
   onChoresChanged: () => void
 }) {
@@ -84,7 +81,7 @@ export function ChoresSection({
 
       <details className="tasks-manage" onToggle={(event) => setManaging((event.currentTarget as HTMLDetailsElement).open)}>
         <summary>Manage recurring chores</summary>
-        {managing ? <ChoresCard title="Recurring chores" idToken={idToken} onChange={onChoresChanged} /> : null}
+        {managing ? <ChoresCard title="Recurring chores" onChange={onChoresChanged} /> : null}
       </details>
     </>
   )

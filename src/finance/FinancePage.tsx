@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from 'react'
 import { Eye, EyeOff, RotateCcw } from 'lucide-react'
 import { adminDashboardsById } from '../siteContent'
 import { formatDayLabel } from '../data/todoist/dates'
+import { GoalsCard, GroceryList, RecentTransactions } from './MoneyCards'
 import { useFinance } from './useFinance'
 import './finance.css'
 
@@ -121,6 +122,10 @@ export function FinancePage() {
               ))}
             </ul>
           </section>
+
+          <RecentTransactions revealed={revealed} />
+          <GoalsCard revealed={revealed} />
+          <GroceryList />
 
           {summary.needsAttention.length > 0 ? (
             <p className="sheets-error" role="status">

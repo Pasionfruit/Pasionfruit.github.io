@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const sheets = vi.hoisted(() => ({
@@ -16,7 +17,18 @@ vi.mock('../data/localTasks/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/localTasks/client')>()),
   ...local,
 }))
-vi.mock('../admin/news/NewsDashboard', () => ({ NewsDashboard: () => null }))
+const news = vi.hoisted(() => ({ getNews: vi.fn() }))
+vi.mock('../data/news/client', () => news)
+vi.mock('../admin/news/useNewsPlaces', () => ({
+  useNewsPlaces: () => ({
+    status: 'ready',
+    error: '',
+    places: {
+      local: { label: 'Leon County, Florida', place: 'Leon County', region: 'Florida' },
+      city: { label: 'Tallahassee, Florida', place: 'Tallahassee', region: 'Florida' },
+    },
+  }),
+}))
 vi.mock('../admin/ciara/CiaraDashboard', () => ({ CiaraDashboard: () => null }))
 
 import { TasksServerOffline } from '../data/localTasks/client'
@@ -47,6 +59,9 @@ beforeEach(() => {
   ])
   local.getPlannedMeals.mockResolvedValue([{ id: 'm', recipeId: 'm', title: 'Crockpot Lasagna' }])
   chores.listChores.mockResolvedValue([])
+  news.getNews.mockImplementation(async (_token: string, query: Record<string, string>) => [
+    { title: `Headline for ${query.feed ?? query.place}`, url: `https://example.com/${query.feed ?? query.place}`, source: 'Wire', publishedAt: '' },
+  ])
 })
 
 afterEach(() => {
@@ -83,5 +98,31 @@ describe('OverviewPage', () => {
     render(<OverviewPage idToken="t" />)
 
     expect(within(await region('Sleep')).getByText(/No sleep data/)).toBeTruthy()
+  })
+
+  it('carries the news in a carousel of local, state, national, international and tech, one slide at a time', async () => {
+    const user = userEvent.setup()
+    render(<OverviewPage idToken="t" />)
+
+    const carousel = await screen.findByRole('region', { name: 'News' })
+    expect(await within(carousel).findByRole('link', { name: 'Headline for Leon County' })).toBeTruthy()
+    expect(within(carousel).getAllByRole('tab').map((tab) => tab.getAttribute('aria-label'))).toEqual([
+      'Local', 'State', 'National', 'International', 'Tech',
+    ])
+    // The state slide searches the state the location is in.
+    expect(news.getNews).toHaveBeenCalledWith('t', { place: 'Florida' })
+    // Only the shown slide is visible; the others wait hidden.
+    expect(within(carousel).queryByRole('link', { name: 'Headline for Florida' })).toBeNull()
+
+    await user.click(within(carousel).getByRole('button', { name: 'Next news' }))
+    expect(within(carousel).getByRole('link', { name: 'Headline for Florida' })).toBeTruthy()
+    await user.click(within(carousel).getByRole('tab', { name: 'Tech' }))
+    expect(within(carousel).getByRole('link', { name: 'Headline for tech' })).toBeTruthy()
+  })
+
+  it('keeps WW + TG folded under Ciara', async () => {
+    render(<OverviewPage idToken="t" />)
+    expect(await screen.findByText('Ciara')).toBeTruthy()
+    expect(screen.queryByText('Headlines')).toBeNull()
   })
 })

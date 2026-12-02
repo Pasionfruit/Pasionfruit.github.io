@@ -122,3 +122,8 @@ export async function getPlannedMeals(date?: string): Promise<PlannedMeal[]> {
   const query = date ? `?date=${date}` : ''
   return (await request<{ meals?: PlannedMeal[] }>(`/food/today${query}`)).meals ?? []
 }
+
+/** The POV Cooking meal plan for a month (`YYYY-MM`), keyed by day, only for days that have meals. */
+export async function getMealMonth(month: string): Promise<Record<string, PlannedMeal[]>> {
+  return (await request<{ days?: Record<string, PlannedMeal[]> }>(`/food/month?month=${month}`)).days ?? {}
+}

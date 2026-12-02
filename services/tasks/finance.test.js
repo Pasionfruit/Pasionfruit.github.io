@@ -1,6 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { fetchFinanceCalendar, fetchFinanceSummary, summarizeCalendar, summarizeOverview } from './finance.js'
+import {
+  fetchFinanceCalendar,
+  fetchFinanceGoals,
+  fetchFinanceSummary,
+  fetchFinanceTransactions,
+  scrubName,
+  summarizeCalendar,
+  summarizeGoals,
+  summarizeOverview,
+  summarizeTransactions,
+} from './finance.js'
 
 /** The finance app's overview, with the fields this server must NOT pass on filled in. */
 const overview = () => ({
@@ -173,5 +183,114 @@ describe('fetchFinanceCalendar', () => {
   it('is a 502 when unreachable or the finance app errors', async () => {
     expect((await fetchFinanceCalendar('http://x', '2026-12', vi.fn(async () => Promise.reject(new Error('down'))))).status).toBe(502)
     expect((await fetchFinanceCalendar('http://x', '2026-12', reply({}, false, 500))).status).toBe(502)
+  })
+})
+
+describe('summarizeTransactions', () => {
+  const reply = () => ({
+    total: 120,
+    page: 2,
+    per_page: 7,
+    sum_in: 999,
+    rows: [
+      {
+        id: 'secret-id', date: '2026-12-01', amount: -12.5, name: 'POS DEBIT 123', merchant_name: 'Corner Cafe',
+        category_label: 'Food and drink', account: 'Checking', mask: '4321', institution: 'Some Bank', note: 'private note',
+        pending: 1, logo_url: 'http://x', split_state: 'open',
+      },
+      { date: '2026-11-30', amount: 40, name: 'Paycheck', merchant_name: null, category_label: 'Income' },
+    ],
+  })
+
+  it('keeps date, name, amount, category and pending only', () => {
+    expect(summarizeTransactions(reply())).toEqual({
+      total: 120,
+      page: 2,
+      perPage: 7,
+      rows: [
+        { date: '2026-12-01', name: 'Corner Cafe', amount: -12.5, category: 'Food and drink', pending: true },
+        { date: '2026-11-30', name: 'Paycheck', amount: 40, category: 'Income', pending: false },
+      ],
+    })
+  })
+
+  it('leaves out accounts, card digits, banks, notes and ids', () => {
+    const json = JSON.stringify(summarizeTransactions(reply()))
+    for (const secret of ['Checking', '4321', 'Some Bank', 'private note', 'secret-id', 'POS DEBIT', '999', 'split']) {
+      expect(json).not.toContain(secret)
+    }
+  })
+
+  it('survives an empty reply', () => {
+    expect(summarizeTransactions(undefined)).toEqual({ total: 0, page: 1, perPage: 0, rows: [] })
+  })
+})
+
+describe('summarizeGoals', () => {
+  it('keeps title, target, saved, date, left and status, and drops the deposit history', () => {
+    const summary = summarizeGoals({
+      goals: [{ id: 3, title: 'Trip', amount: 2000, date: '2027-06-01', saved: 500, left: 1500, status: 'on_track', per_month: 100, entries: [{ note: 'birthday money' }] }],
+      summary: { saved: 500 },
+    })
+    expect(summary).toEqual({ goals: [{ title: 'Trip', target: 2000, saved: 500, date: '2027-06-01', left: 1500, status: 'on_track' }] })
+    expect(JSON.stringify(summary)).not.toContain('birthday')
+  })
+
+  it('survives an empty reply', () => {
+    expect(summarizeGoals(undefined)).toEqual({ goals: [] })
+  })
+})
+
+describe('fetchFinanceTransactions and fetchFinanceGoals', () => {
+  const reply = (body, ok = true, status = 200) => vi.fn(async () => ({ ok, status, json: async () => body }))
+
+  it('asks for exactly one page, clamps the page size, and defaults to 7', async () => {
+    const fetchImpl = reply({ rows: [] })
+    await fetchFinanceTransactions('http://f', '3', '7', fetchImpl)
+    await fetchFinanceTransactions('http://f', 'abc', '5000', fetchImpl)
+    await fetchFinanceTransactions('http://f', undefined, undefined, fetchImpl)
+    expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual([
+      'http://f/api/transactions?page=3&per_page=7',
+      'http://f/api/transactions?page=1&per_page=20',
+      'http://f/api/transactions?page=1&per_page=7',
+    ])
+  })
+
+  it('is 503 unconfigured and 502 on a failure, with no upstream text', async () => {
+    expect((await fetchFinanceTransactions('', 1, 7, vi.fn())).status).toBe(503)
+    expect((await fetchFinanceGoals('', vi.fn())).status).toBe(503)
+    const bad = await fetchFinanceGoals('http://f', reply({ detail: 'secret trace' }, false, 500))
+    expect(bad.status).toBe(502)
+    expect(JSON.stringify(bad.payload)).not.toContain('secret')
+  })
+
+  it('reads goals with a plain GET', async () => {
+    const fetchImpl = reply({ goals: [] })
+    expect((await fetchFinanceGoals('http://f', fetchImpl)).payload).toEqual({ goals: [] })
+    expect(fetchImpl.mock.calls[0][0]).toBe('http://f/api/goals')
+  })
+})
+
+describe('scrubName', () => {
+  it.each([
+    ['ONLINE TRANSFER FROM CHK ...2050 TRANSACTION#: 31744755807', 'ONLINE TRANSFER FROM CHK'],
+    ['Funds Transfer to Brokerage -7624', 'Funds Transfer to Brokerage'],
+    ['ONLINE TRANSFER TO SAV ...0901 TRANSACTION#: 31744755807', 'ONLINE TRANSFER TO SAV'],
+    ['Payment - Bilt Housing', 'Payment - Bilt Housing'],
+    ['Kroger', 'Kroger'],
+    ['Autopay Payment', 'Autopay Payment'],
+    ['CHECK 1042 REF 998877', 'CHECK'],
+  ])('turns %j into %j', (input, expected) => {
+    expect(scrubName(input)).toBe(expected)
+  })
+
+  it('is empty for nothing and for a non-string', () => {
+    expect(scrubName(undefined)).toBe('')
+    expect(scrubName(12345)).toBe('')
+  })
+
+  it('leaves no run of four or more digits in a transaction name', () => {
+    const summary = summarizeTransactions({ rows: [{ date: 'd', name: 'XFER ...2050 TRANSACTION#: 31744755807 -7624', amount: 1 }] })
+    expect(summary.rows[0].name).not.toMatch(/\d{3,}/)
   })
 })

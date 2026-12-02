@@ -43,8 +43,8 @@ function Section({ section, count, children }: { section: TaskSection; count: nu
  * holds one-off tasks of its own, and Work is only those. Those tasks and the
  * hourly blocks live in files on the homelab, served by services/tasks.
  */
-export function TasksPage({ idToken = '' }: { idToken?: string }) {
-  // idToken is only for the chore manager's backlog, which is still in the db Worker; the tasks server needs no login.
+export function TasksPage() {
+  // Everything here is kept on the homelab by the tasks server, which needs no login.
   const store = useLocalTasks()
   const [filter, setFilter] = useState<TypeFilter>('all')
   const [day, setDay] = useState<Day>('today')
@@ -216,7 +216,6 @@ export function TasksPage({ idToken = '' }: { idToken?: string }) {
               error={chores.error}
               isLoading={chores.isLoading}
               onMarkDone={(chore) => void chores.markDone(chore)}
-              idToken={idToken}
               onChoresChanged={() => setRefreshKey((key) => key + 1)}
             />
           </Section>

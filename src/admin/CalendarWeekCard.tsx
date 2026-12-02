@@ -1,10 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ConnectPanel } from './ConnectPanel'
-import { HourlyCards } from '../weather/HourlyCards'
-import { TenDayForecast } from '../weather/TenDayForecast'
-import { RadarMap } from '../weather/RadarMap'
-import type { WeatherHook } from '../weather/useWeather'
-import '../weather/weather.css'
 import { Pager } from '../components/Pager'
 import { dayKey, eventDayKeys, eventTimeLabelForDay } from './calendarDays'
 import { getCalendarEvents, type CalendarEventRecord } from '../data/sheets/repositories'
@@ -17,7 +12,7 @@ import { sortOpenTasks } from '../tasks/taskDay'
 import { useFinance, useFinanceMonth } from '../finance/useFinance'
 import { useChores } from '../tasks/useDayData'
 import { choreDueDay } from './chores/choreStatus'
-import { isFilled, useMealPlan } from './meals/mealPlan'
+import { useMealMonth } from './meals/useMealMonth'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -78,11 +73,9 @@ const moneyText = (value: number, revealed: boolean) => (revealed ? moneyFormat.
 export function CalendarWeekCard({
   title,
   idToken,
-  weather,
 }: {
   title: string
   idToken: string
-  weather: WeatherHook
 }) {
   const status = getStatus(idToken)
 
@@ -102,8 +95,6 @@ export function CalendarWeekCard({
   const financeDays = useFinanceMonth(`${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`)
   // Today is selected on arrival, so the day's activity is on screen without a tap.
   const [selectedDayKey, setSelectedDayKey] = useState<string | null>(() => dayKey(new Date()))
-  // The radar and hourly forecast share the card with the month grid.
-  const [page, setPage] = useState<'month' | 'radar' | 'hourly' | 'days'>('month')
 
   const monthLabel = month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
 
@@ -205,8 +196,9 @@ export function CalendarWeekCard({
 
   const todayKey = dayKey(new Date())
   const selectedEvents = selectedDayKey ? (eventsByDay[selectedDayKey] ?? []) : []
-  const mealPlan = useMealPlan()
-  const selectedMeals = selectedDayKey ? (mealPlan[selectedDayKey] ?? []).filter(isFilled) : []
+  // The meals come from the POV Cooking meal plan, a month at a time.
+  const mealsByDay = useMealMonth(`${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`)
+  const selectedMeals = selectedDayKey ? (mealsByDay[selectedDayKey] ?? []) : []
   const selectedTasks = useMemo(
     () => sortOpenTasks(selectedDayKey ? (tasksByDay[selectedDayKey] ?? []) : []),
     [tasksByDay, selectedDayKey],
@@ -249,49 +241,6 @@ export function CalendarWeekCard({
             </p>
           ))}
 
-          <div className="experience-toggle month-view-pager" role="tablist" aria-label="Month view pages">
-            {(['month', 'radar', 'hourly', 'days'] as const).map((id) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={page === id}
-                className={`experience-toggle-btn ${page === id ? 'active' : ''}`}
-                onClick={() => setPage(id)}
-              >
-                {id === 'month' ? 'Calendar' : id === 'radar' ? 'Radar' : id === 'hourly' ? 'Hourly' : '10 Days'}
-              </button>
-            ))}
-          </div>
-
-          {page === 'radar' ? (
-            weather.coords ? (
-              <section className="weather-section">
-                <h4 className="weather-section-title">Radar</h4>
-                <RadarMap coords={weather.coords} />
-              </section>
-            ) : (
-              <p className="sheets-meta">Location unavailable — radar needs your position.</p>
-            )
-          ) : null}
-
-          {page === 'days' ? (
-            <TenDayForecast coords={weather.coords} place={weather.place} onLocate={weather.retry} />
-          ) : null}
-
-          {page === 'hourly' ? (
-            weather.data ? (
-              <section className="weather-section">
-                <h4 className="weather-section-title">Next 24 hours</h4>
-                <HourlyCards points={weather.data.hourly} />
-              </section>
-            ) : (
-              <p className="sheets-meta">The hourly forecast loads with the weather.</p>
-            )
-          ) : null}
-
-          {page === 'month' ? (
-            <>
           {status.state === 'connected' ? (
             <div className="month-calendar-shell admin-calendar-shell">
               <div className="month-calendar-header">
@@ -482,12 +431,9 @@ export function CalendarWeekCard({
                 <>
                   <h5 className="calendar-dialog-section">Meals</h5>
                   <ul className="admin-calendar-day-list">
-                    {selectedMeals.map((meal) => (
-                      <li key={meal.id} className="source-meal">
+                    {selectedMeals.map((meal, index) => (
+                      <li key={`${meal.id ?? meal.title}-${index}`} className="source-meal">
                         <span className="calendar-event-title">{meal.title || 'Meal'}</span>
-                        {meal.dishes.length > 0 ? (
-                          <span className="calendar-event-location">{meal.dishes.join(', ')}</span>
-                        ) : null}
                       </li>
                     ))}
                   </ul>
@@ -515,8 +461,6 @@ export function CalendarWeekCard({
                 ],
               }}
             />
-          ) : null}
-            </>
           ) : null}
         </>
     </article>

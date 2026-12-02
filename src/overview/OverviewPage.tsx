@@ -1,11 +1,15 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Check, Moon, RotateCcw } from 'lucide-react'
+import { useOutletContext } from 'react-router-dom'
 import { CiaraDashboard } from '../admin/ciara/CiaraDashboard'
 import { needsAttention } from '../admin/chores/choreStatus'
-import { NewsDashboard } from '../admin/news/NewsDashboard'
 import { formatDayLabel, todayKey } from '../data/todoist/dates'
 import { adminDashboardsById } from '../siteContent'
 import { workoutTitle } from '../tasks/useDayData'
+import { TenDayForecast } from '../weather/TenDayForecast'
+import type { WeatherHook } from '../weather/useWeather'
+import '../weather/weather.css'
+import { NewsCarousel } from './NewsCarousel'
 import { addDays, latestSleep, mondayOf, sessionsOf, taskCounts, weekTraining } from './recap'
 import { useOverview } from './useOverview'
 import './overview.css'
@@ -25,13 +29,16 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 /**
  * A very high-level recap of the day and the week: last night's sleep, today's
  * workouts, what the week holds (training sessions, tasks, chores) and what is
- * on today. Each card says plainly when its source could not be read. The
- * headlines that used to be the News tab sit folded at the bottom.
+ * on today, then the ten-day forecast and a carousel of the news (local, state,
+ * national, international, tech). Each card says plainly when its source could
+ * not be read. WW + TG sits folded at the bottom under Ciara.
  */
 export function OverviewPage({ idToken = '' }: { idToken?: string }) {
   const today = todayKey()
   const { data, refresh } = useOverview(today)
-  const [showHeadlines, setShowHeadlines] = useState(false)
+  const [showCiara, setShowCiara] = useState(false)
+  // The weather the admin layout already holds; absent where there is no layout (tests).
+  const weather = useOutletContext<WeatherHook | undefined>()
 
   const sleep = data ? latestSleep(data.wellness) : null
   const sessions = data ? sessionsOf(today, data.training, data.garmin) : []
@@ -153,14 +160,21 @@ export function OverviewPage({ idToken = '' }: { idToken?: string }) {
         </div>
       ) : null}
 
+      {weather ? (
+        <section className="overview-card" aria-label="Ten day forecast">
+          <TenDayForecast coords={weather.coords} place={weather.place} onLocate={weather.retry} />
+        </section>
+      ) : null}
+
+      <NewsCarousel idToken={idToken} />
+
       <details
         className="overview-headlines"
-        onToggle={(event) => setShowHeadlines((event.currentTarget as HTMLDetailsElement).open)}
+        onToggle={(event) => setShowCiara((event.currentTarget as HTMLDetailsElement).open)}
       >
-        <summary>Headlines</summary>
-        {showHeadlines ? (
+        <summary>Ciara</summary>
+        {showCiara ? (
           <div className="page-grid">
-            <NewsDashboard idToken={idToken} />
             <CiaraDashboard idToken={idToken} />
           </div>
         ) : null}

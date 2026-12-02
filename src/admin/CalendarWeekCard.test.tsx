@@ -15,6 +15,7 @@ const local = vi.hoisted(() => ({
   updateLocalTask: vi.fn(),
   deleteLocalTask: vi.fn(),
   request: vi.fn(),
+  getMealMonth: vi.fn(),
 }))
 
 const choresApi = vi.hoisted(() => ({ listChores: vi.fn(), saveChore: vi.fn() }))
@@ -30,21 +31,8 @@ vi.mock('../data/localTasks/client', async (importOriginal) => ({
 }))
 
 import { CalendarWeekCard } from './CalendarWeekCard'
-import type { WeatherHook } from '../weather/useWeather'
 import { addDaysToKey, todayKey } from '../data/todoist/dates'
 import type { LocalTask } from '../data/localTasks/client'
-
-// No location yet: the radar and hourly pages show their waiting messages.
-const noWeather: WeatherHook = {
-  status: 'error',
-  coords: null,
-  place: '',
-  data: null,
-  aqi: null,
-  error: '',
-  refresh: () => {},
-  retry: () => {},
-}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -53,6 +41,7 @@ beforeEach(() => {
   calendarMocks.getCalendarEvents.mockResolvedValue({ events: [], errors: [], appleConfigured: true })
   local.listLocalTasks.mockResolvedValue([])
   choresApi.listChores.mockResolvedValue([])
+  local.getMealMonth.mockResolvedValue({})
   choresApi.saveChore.mockResolvedValue(undefined)
   local.createLocalTask.mockImplementation(async (draft) => task({ id: 'new-1', ...draft }))
   local.updateLocalTask.mockImplementation(async (id, patch) => task({ id, ...patch }))
@@ -80,7 +69,7 @@ afterEach(() => {
 
 describe('CalendarWeekCard', () => {
   it('is not collapsible and keeps the event count in the header', async () => {
-    render(<CalendarWeekCard title="Calendar and Weather" idToken="token" weather={noWeather} />)
+    render(<CalendarWeekCard title="Calendar" idToken="token" />)
 
     expect(await screen.findByText('0 events')).toBeTruthy()
     expect(screen.getByLabelText('Calendar view')).toBeTruthy()
@@ -89,7 +78,7 @@ describe('CalendarWeekCard', () => {
 
   it('shows the selected day below the calendar instead of in a popup', async () => {
     const user = userEvent.setup()
-    render(<CalendarWeekCard title="Calendar and Weather" idToken="token" weather={noWeather} />)
+    render(<CalendarWeekCard title="Calendar" idToken="token" />)
 
     await screen.findByLabelText('Calendar view')
 
@@ -118,7 +107,7 @@ describe('CalendarWeekCard', () => {
       errors: [],
       appleConfigured: true,
     })
-    render(<CalendarWeekCard title="Calendar and Weather" idToken="token" weather={noWeather} />)
+    render(<CalendarWeekCard title="Calendar" idToken="token" />)
 
     expect(await screen.findByText('Dentist')).toBeTruthy()
     const todayCell = (await screen.findByLabelText('Calendar view')).querySelector('.is-today')
@@ -133,7 +122,7 @@ describe('CalendarWeekCard', () => {
       task({ id: 'later-1', title: 'Quarterly review', due: addDaysToKey(today, 1) }),
       task({ id: 'undated', title: 'No date' }),
     ])
-    render(<CalendarWeekCard title="Calendar and Weather" idToken="token" weather={noWeather} />)
+    render(<CalendarWeekCard title="Calendar" idToken="token" />)
 
     expect(await screen.findByText('Standup notes')).toBeTruthy()
     expect(screen.queryByText('Quarterly review')).toBeNull()
@@ -155,7 +144,7 @@ describe('CalendarWeekCard', () => {
   it('puts a recurring chore on the day it falls due, and ticks it off on today', async () => {
     const user = userEvent.setup()
     choresApi.listChores.mockResolvedValue([{ id: 'c1', name: 'Vacuum', category: 'other', intervalDays: 7, lastDone: '' }])
-    render(<CalendarWeekCard title="Calendar and Weather" idToken="token" weather={noWeather} />)
+    render(<CalendarWeekCard title="Calendar" idToken="token" />)
 
     expect(await screen.findByText('Vacuum')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Mark Vacuum done' }))
@@ -164,7 +153,7 @@ describe('CalendarWeekCard', () => {
 
   it('rolls an overdue task onto today', async () => {
     local.listLocalTasks.mockResolvedValue([task({ id: 'old', title: 'Slipped', due: '2020-01-01' })])
-    render(<CalendarWeekCard title="Calendar and Weather" idToken="token" weather={noWeather} />)
+    render(<CalendarWeekCard title="Calendar" idToken="token" />)
 
     expect(await screen.findByText('Slipped')).toBeTruthy()
   })
@@ -179,7 +168,7 @@ describe('CalendarWeekCard', () => {
       }
       throw new Error('unexpected ' + path)
     })
-    render(<CalendarWeekCard title="Calendar and Weather" idToken="token" weather={noWeather} />)
+    render(<CalendarWeekCard title="Calendar" idToken="token" />)
 
     expect(await screen.findByText('Spotify due')).toBeTruthy()
     expect(screen.getByText('$•••••')).toBeTruthy()
@@ -189,58 +178,14 @@ describe('CalendarWeekCard', () => {
     expect(screen.getByText('$1,234')).toBeTruthy()
   })
 
-  it('shows the radar and hourly forecast as pages of the month view', async () => {
-    const user = userEvent.setup()
-    render(<CalendarWeekCard title="Calendar and Weather" idToken="token" weather={noWeather} />)
+  it('shows the meals POV Cooking has planned for the day, and has no radar or forecast pages', async () => {
+    const today = todayKey()
+    local.getMealMonth.mockResolvedValue({ [today]: [{ id: 'm1', recipeId: 'm1', title: 'Crockpot Lasagna' }] })
+    render(<CalendarWeekCard title="Calendar" idToken="token" />)
 
-    expect(await screen.findByLabelText('Calendar view')).toBeTruthy()
-
-    await user.click(screen.getByRole('tab', { name: 'Radar' }))
-    expect(screen.queryByLabelText('Calendar view')).toBeNull()
-    expect(screen.getByText('Location unavailable — radar needs your position.')).toBeTruthy()
-
-    await user.click(screen.getByRole('tab', { name: 'Hourly' }))
-    expect(screen.getByText('The hourly forecast loads with the weather.')).toBeTruthy()
-
-    await user.click(screen.getByRole('tab', { name: 'Calendar' }))
-    expect(screen.getByLabelText('Calendar view')).toBeTruthy()
-  })
-
-  it('shows the next 24 hours as a row of cards with temperature and rain chance', async () => {
-    const user = userEvent.setup()
-    const hours = [
-      { time: '2026-10-21T15:00', temperature: 71.6, precipitation: 0, precipitationProbability: 10, weatherCode: 0, isDay: true },
-      { time: '2026-10-21T16:00', temperature: 70.2, precipitation: 0.12, precipitationProbability: 60, weatherCode: 61, isDay: true },
-      { time: '2026-10-22T00:00', temperature: 58.4, precipitation: 0, precipitationProbability: 0, weatherCode: 1, isDay: false },
-    ]
-    const withForecast: WeatherHook = {
-      ...noWeather,
-      status: 'ready',
-      data: { current: {} as never, hourly: hours, timezone: 'auto' } as unknown as WeatherHook['data'],
-    }
-    render(<CalendarWeekCard title="Calendar and Weather" idToken="token" weather={withForecast} />)
-
-    await user.click(screen.getByRole('tab', { name: 'Hourly' }))
-
-    const cards = screen.getAllByRole('listitem')
-    expect(cards).toHaveLength(3)
-    expect(cards[0].getAttribute('aria-label')).toContain('72° Fahrenheit, 10% chance of rain')
-    expect(cards[1].getAttribute('aria-label')).toContain('70° Fahrenheit, 60% chance of rain')
-    expect(cards[1].textContent).toContain('70°F')
-    expect(cards[1].textContent).toContain('60%')
-  })
-
-  it('offers a 10 Days page with a city search and a use-my-location button', async () => {
-    const user = userEvent.setup()
-    const onLocate = vi.fn()
-    render(<CalendarWeekCard title="Calendar and Weather" idToken="token" weather={{ ...noWeather, retry: onLocate }} />)
-
-    await user.click(screen.getByRole('tab', { name: '10 Days' }))
-
-    expect(screen.getByRole('textbox', { name: 'City' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Search' }).hasAttribute('disabled')).toBe(true)
-    await user.click(screen.getByRole('button', { name: 'Use my location' }))
-    expect(onLocate).toHaveBeenCalled()
+    expect(await screen.findByText('Crockpot Lasagna')).toBeTruthy()
+    expect(screen.queryByRole('tab', { name: /Radar|Hourly|10 Days/ })).toBeNull()
+    expect(local.getMealMonth).toHaveBeenCalledWith(today.slice(0, 7))
   })
 
   it('shows a multi-day all-day event on every day it covers and not the day before', async () => {
@@ -257,7 +202,7 @@ describe('CalendarWeekCard', () => {
         errors: [],
         appleConfigured: true,
       })
-      render(<CalendarWeekCard title="Calendar and Weather" idToken="token" weather={noWeather} />)
+      render(<CalendarWeekCard title="Calendar" idToken="token" />)
 
       expect(await screen.findByLabelText('2026-11-08 has 1 event')).toBeTruthy()
       expect(screen.getByLabelText('2026-11-09 has 1 event')).toBeTruthy()

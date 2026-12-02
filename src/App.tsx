@@ -276,7 +276,7 @@ function App() {
             <Route path="health" element={<AdminHealthPage profile={profile} googleIdToken={googleIdToken} />} />
             <Route path="projects" element={<Navigate replace to="/admin/health" />} />
             <Route path="boredom" element={<Navigate replace to="/admin/health" />} />
-            <Route path="tasks" element={<AdminTasksPage googleIdToken={googleIdToken} />} />
+            <Route path="tasks" element={<AdminTasksPage />} />
             <Route
               path="calendar"
               element={<AdminCalendarPage googleIdToken={googleIdToken} />}
@@ -379,22 +379,20 @@ function AdminBarePage({ dashboard, children }: { dashboard: AdminDashboardId; c
   )
 }
 
-function AdminTasksPage({ googleIdToken }: { googleIdToken: string }) {
+function AdminTasksPage() {
   return (
     <AdminBarePage dashboard="tasks">
-      <TasksPage idToken={googleIdToken} />
+      <TasksPage />
     </AdminBarePage>
   )
 }
 
 function AdminCalendarPage({ googleIdToken }: { googleIdToken: string }) {
-  const weather = useOutletContext<WeatherHook>()
   return (
     <AdminBarePage dashboard="calendar">
       <CalendarWeekCard
-        title="Calendar and Weather"
+        title="Calendar"
         idToken={googleIdToken}
-        weather={weather}
       />
       <MealPlanCard title="Meal plan" />
     </AdminBarePage>

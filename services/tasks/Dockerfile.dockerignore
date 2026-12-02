@@ -3,4 +3,5 @@
 !services/tasks/store.js
 !services/tasks/blocks.js
 !services/tasks/chores.js
+!services/tasks/food.js
 !services/tasks/finance.js

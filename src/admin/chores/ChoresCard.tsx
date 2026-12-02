@@ -9,7 +9,6 @@ import {
   type Chore,
   type ChoreCategory,
 } from '../../data/chores/client'
-import { BacklogPanel } from './BacklogPanel'
 import {
   CADENCE_LABELS,
   choreCadence,
@@ -25,7 +24,6 @@ import {
 type Filter = 'all' | ChoreCategory
 type CadenceFilter = 'all' | ChoreCadence
 type OpenFilter = 'time' | 'category' | null
-type View = 'chores' | 'backlog'
 
 /**
  * Recurring household chores. Each has a category and a "every N days" interval;
@@ -33,12 +31,9 @@ type View = 'chores' | 'backlog'
  */
 export function ChoresCard({
   title,
-  idToken,
   onChange,
 }: {
   title: string
-  /** For the backlog, which is still kept in the db Worker. Chores no longer need a login. */
-  idToken: string
   /** Called after a chore is added, edited, ticked or deleted, so a list elsewhere can re-read. */
   onChange?: () => void
 }) {
@@ -49,7 +44,6 @@ export function ChoresCard({
   const [cadence, setCadence] = useState<CadenceFilter>('all')
   const [attentionOnly, setAttentionOnly] = useState(false)
   const [openFilter, setOpenFilter] = useState<OpenFilter>(null)
-  const [view, setView] = useState<View>('chores')
   const [adding, setAdding] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [today, setToday] = useState(() => localDayKey(new Date()))
@@ -158,25 +152,7 @@ export function ChoresCard({
         <h3>{title}</h3>
       </div>
 
-      <div className="chore-views" role="group" aria-label="Chores view">
-        {(['chores', 'backlog'] as View[]).map((id) => (
-          <button
-            key={id}
-            type="button"
-            className="chore-filter-btn"
-            aria-pressed={view === id}
-            onClick={() => setView(id)}
-          >
-            {id === 'chores' ? 'Chores' : 'Backlog'}
-          </button>
-        ))}
-      </div>
-
-      {/* One fixed minimum height for both views, so switching tabs never resizes the card. */}
       <div className="chore-body">
-      {view === 'backlog' ? (
-        <BacklogPanel idToken={idToken} />
-      ) : (
         <>
 
       <div className="chore-filters">
@@ -344,7 +320,6 @@ export function ChoresCard({
         </ul>
       )}
         </>
-      )}
       </div>
     </article>
   )

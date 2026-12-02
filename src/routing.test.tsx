@@ -437,7 +437,7 @@ describe('admin routing', () => {
     expect(screen.queryByRole('heading', { name: 'Assistant Ace' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Inbox' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Verse of the day' })).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Calendar and Weather' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Calendar' })).toBeNull()
   })
 
   it('puts Tasks in the middle of the nav', () => {
@@ -449,7 +449,7 @@ describe('admin routing', () => {
 
   it.each([
     ['/admin/tasks', TASKS_PAGE_HEADING],
-    ['/admin/calendar', 'Calendar and Weather'],
+    ['/admin/calendar', 'Calendar'],
   ])('renders %s as a bare page holding just the heading %s', async (path, heading) => {
     renderAt(path, ADMIN_EMAIL)
 
@@ -602,16 +602,18 @@ describe('admin routing', () => {
     },
   )
 
-  it('folds the headlines and WW + TG under the Overview, and sends /admin/ciara there', async () => {
+  it('shows the news carousel and folds WW + TG under Ciara, and sends /admin/ciara there', async () => {
     const user = userEvent.setup()
     renderAt('/admin/ciara', ADMIN_EMAIL)
     expect(pageTitle()).toBe('Overview')
-    expect(screen.queryByRole('heading', { name: 'Local' })).toBeNull()
+    expect(await screen.findByRole('region', { name: 'News' })).toBeTruthy()
+    // One slide at a time, not five tiles.
+    expect(screen.getAllByRole('region', { name: /^(Local|State|National|International|Tech)$/ })).toHaveLength(1)
+    expect(screen.queryByRole('heading', { name: 'WW + TG' })).toBeNull()
 
-    await user.click(await screen.findByText('Headlines'))
+    await user.click(await screen.findByText('Ciara'))
 
     expect(await screen.findByRole('heading', { name: 'WW + TG' })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Local' })).toBeTruthy()
   })
 
   it('puts the verse, daily wellness and training on the Health tab, with no Progress, decision maker, news or WW + TG', async () => {

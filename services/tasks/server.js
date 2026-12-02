@@ -21,7 +21,13 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join, resolve } from 'node:path'
 
 import { deleteChore, readChores, saveChore } from './chores.js'
-import { fetchFinanceCalendar, fetchFinanceSummary } from './finance.js'
+import { fetchGroceries, fetchMealMonth } from './food.js'
+import {
+  fetchFinanceCalendar,
+  fetchFinanceGoals,
+  fetchFinanceSummary,
+  fetchFinanceTransactions,
+} from './finance.js'
 import { createBlock, deleteBlock, deleteBlocksForTask, readBlocks, updateBlock } from './blocks.js'
 import { createTask, deleteTask, readTasks, TaskInputError, updateTask } from './store.js'
 
@@ -172,6 +178,30 @@ export async function handle(request, response) {
 
     if (path === '/food/today' && request.method === 'GET') {
       const { status, payload } = await todaysMeals(url.searchParams.get('date') ?? '')
+      return send(request, response, status, payload)
+    }
+
+    if (path === '/food/month' && request.method === 'GET') {
+      const { status, payload } = await fetchMealMonth(POV_API_URL, POV_SERVICE_TOKEN, url.searchParams.get('month') ?? '')
+      return send(request, response, status, payload)
+    }
+
+    if (path === '/food/groceries' && request.method === 'GET') {
+      const { status, payload } = await fetchGroceries(POV_API_URL, POV_SERVICE_TOKEN)
+      return send(request, response, status, payload)
+    }
+
+    if (path === '/finance/transactions' && request.method === 'GET') {
+      const { status, payload } = await fetchFinanceTransactions(
+        FINANCE_API_URL,
+        url.searchParams.get('page'),
+        url.searchParams.get('perPage'),
+      )
+      return send(request, response, status, payload)
+    }
+
+    if (path === '/finance/goals' && request.method === 'GET') {
+      const { status, payload } = await fetchFinanceGoals(FINANCE_API_URL)
       return send(request, response, status, payload)
     }
 
