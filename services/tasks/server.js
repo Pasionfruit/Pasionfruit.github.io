@@ -28,6 +28,7 @@ import {
   fetchFinanceSummary,
   fetchFinanceTransactions,
 } from './finance.js'
+import { forPerson, personOf } from './people.js'
 import { createBlock, deleteBlock, deleteBlocksForTask, readBlocks, updateBlock } from './blocks.js'
 import { createTask, deleteTask, readTasks, reorderTasks, TaskInputError, updateTask } from './store.js'
 
@@ -59,7 +60,7 @@ const FINANCE_API_URL = (process.env.FINANCE_API_URL ?? '').trim().replace(/\/+$
 function corsHeaders(request) {
   const origin = request.headers.origin ?? ''
   const headers = {
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Person',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
     'Access-Control-Max-Age': '86400',
     // Chrome asks before a public https page may reach a private address (this machine).
@@ -125,10 +126,10 @@ export async function handle(request, response) {
 
   try {
     if (path === '/tasks' && request.method === 'GET') {
-      return send(request, response, 200, { tasks: readTasks(DATA_FILE) })
+      return send(request, response, 200, { tasks: forPerson(readTasks(DATA_FILE), personOf(request)) })
     }
     if (path === '/tasks' && request.method === 'POST') {
-      return send(request, response, 201, { task: createTask(DATA_FILE, await readBody(request)) })
+      return send(request, response, 201, { task: createTask(DATA_FILE, { ...(await readBody(request)), owner: personOf(request) }) })
     }
 
     if (path === '/tasks/order' && request.method === 'PUT') {
@@ -150,11 +151,11 @@ export async function handle(request, response) {
     // The hourly plan. ?date=YYYY-MM-DD limits the list to one day.
     if (path === '/blocks' && request.method === 'GET') {
       const date = url.searchParams.get('date')
-      const blocks = readBlocks(BLOCKS_FILE).filter((block) => !date || block.date === date)
+      const blocks = forPerson(readBlocks(BLOCKS_FILE), personOf(request)).filter((block) => !date || block.date === date)
       return send(request, response, 200, { blocks })
     }
     if (path === '/blocks' && request.method === 'POST') {
-      return send(request, response, 201, { block: createBlock(BLOCKS_FILE, await readBody(request)) })
+      return send(request, response, 201, { block: createBlock(BLOCKS_FILE, { ...(await readBody(request)), owner: personOf(request) }) })
     }
     const blockMatch = /^\/blocks\/([\w-]+)$/.exec(path)
     if (blockMatch && request.method === 'PATCH') {
@@ -169,11 +170,11 @@ export async function handle(request, response) {
 
     // Recurring chores. PUT creates or replaces the whole chore under the id in the path.
     if (path === '/chores' && request.method === 'GET') {
-      return send(request, response, 200, { chores: readChores(CHORES_FILE) })
+      return send(request, response, 200, { chores: forPerson(readChores(CHORES_FILE), personOf(request)) })
     }
     const choreMatch = /^\/chores\/([\w-]+)$/.exec(path)
     if (choreMatch && request.method === 'PUT') {
-      return send(request, response, 200, { chore: saveChore(CHORES_FILE, choreMatch[1], await readBody(request)) })
+      return send(request, response, 200, { chore: saveChore(CHORES_FILE, choreMatch[1], await readBody(request), personOf(request)) })
     }
     if (choreMatch && request.method === 'DELETE') {
       return deleteChore(CHORES_FILE, choreMatch[1])
@@ -211,7 +212,7 @@ export async function handle(request, response) {
     }
 
     if (path === '/finance/summary' && request.method === 'GET') {
-      const { status, payload } = await fetchFinanceSummary(FINANCE_API_URL)
+      const { status, payload } = await fetchFinanceSummary(FINANCE_API_URL, fetch, personOf(request))
       return send(request, response, status, payload)
     }
 

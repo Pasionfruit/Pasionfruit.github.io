@@ -4,6 +4,8 @@ import { request, TasksServerOffline } from '../data/localTasks/client'
 export type FinanceSummary = {
   asOf: string
   netWorth: number | null
+  /** The viewer's own share of the net worth, when the finance app splits it by person. */
+  yourNetWorth?: number | null
   netWorthChange30d: number | null
   cash: number | null
   investments: number | null

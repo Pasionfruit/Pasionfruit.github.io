@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
+import { PEOPLE } from './people.js'
 import { firstDue, nextDueAfter, UNITS } from './recurrence.js'
 
 export const SECTIONS = ['food', 'training', 'chores', 'work', 'etc']
@@ -90,6 +91,7 @@ export function createTask(file, input, now = new Date()) {
     title: cleanTitle(input.title),
     section: cleanSection(input.section),
     due,
+    owner: PEOPLE.includes(input.owner) ? input.owner : 'abe',
     ...(repeat ? { repeat } : {}),
     done: false,
     doneAt: '',

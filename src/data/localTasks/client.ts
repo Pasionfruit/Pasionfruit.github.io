@@ -7,6 +7,8 @@
 const BASE_URL =
   (import.meta.env.VITE_TASKS_API_URL as string | undefined)?.trim().replace(/\/+$/, '') || 'http://127.0.0.1:4177'
 
+import { getPerson } from '../../person'
+
 export const TASK_SECTIONS = ['food', 'training', 'chores', 'work', 'etc'] as const
 export type TaskSection = (typeof TASK_SECTIONS)[number]
 
@@ -48,7 +50,11 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   try {
     response = await fetch(`${BASE_URL}${path}`, {
       ...init,
-      headers: init.body ? { 'Content-Type': 'application/json' } : {},
+      headers: {
+        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        // Whose lists these are: the person picked in Profile, else whoever is signed in.
+        'X-Person': getPerson(),
+      },
     })
   } catch {
     throw new TasksServerOffline()

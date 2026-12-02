@@ -73,6 +73,7 @@ export function createBlock(file, input) {
     title: cleanTitle(input.title),
     section: cleanSection(input.section),
     taskId: String(input.taskId ?? '').slice(0, 64),
+    owner: input.owner === 'ciara' ? 'ciara' : 'abe',
     done: false,
   }
   validateSpan(block, blocks)

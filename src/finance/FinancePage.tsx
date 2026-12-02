@@ -16,6 +16,7 @@ export function FinancePage() {
 
   const show = (value: number | null) => (value === null ? '—' : revealed ? money.format(value) : HIDDEN)
   const change = summary?.netWorthChange30d ?? null
+  const yours = summary?.yourNetWorth ?? null
   const spent = summary?.spentThisMonth ?? null
   const usual = summary?.usualByToday ?? null
 
@@ -58,9 +59,10 @@ export function FinancePage() {
       {summary ? (
         <>
           <section className="finance-card" aria-label="Net worth">
-            <p className="finance-label">Net worth</p>
-            <p className="finance-big">{show(summary.netWorth)}</p>
-            {change !== null ? (
+            <p className="finance-label">{yours !== null ? 'Your net worth' : 'Net worth'}</p>
+            <p className="finance-big">{show(yours ?? summary.netWorth)}</p>
+            {yours !== null ? <p className="finance-sub">Household {show(summary.netWorth)}</p> : null}
+            {change !== null && yours === null ? (
               <p className="finance-sub">
                 {revealed ? `${change >= 0 ? '+' : '−'}${money.format(Math.abs(change))}` : HIDDEN} in 30 days
               </p>

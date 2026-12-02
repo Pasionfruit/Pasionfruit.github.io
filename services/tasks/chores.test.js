@@ -22,7 +22,7 @@ describe('saveChore', () => {
   it('creates a chore under the id it is given, and starts from an empty file', () => {
     expect(readChores(file)).toEqual([])
     const chore = saveChore(file, 'c1', input())
-    expect(chore).toEqual({ id: 'c1', name: 'Vacuum', category: 'kitchen', intervalDays: 7, lastDone: '' })
+    expect(chore).toEqual({ id: 'c1', name: 'Vacuum', category: 'kitchen', intervalDays: 7, lastDone: '', owner: 'abe' })
     expect(readChores(file)).toEqual([chore])
   })
 

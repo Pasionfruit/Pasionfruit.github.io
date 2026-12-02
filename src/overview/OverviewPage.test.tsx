@@ -120,9 +120,9 @@ describe('OverviewPage', () => {
     expect(within(carousel).getByRole('link', { name: 'Headline for tech' })).toBeTruthy()
   })
 
-  it('keeps WW + TG folded under Ciara', async () => {
+  it('keeps WW + TG folded under TG and WW', async () => {
     render(<OverviewPage idToken="t" />)
-    expect(await screen.findByText('Ciara')).toBeTruthy()
+    expect(await screen.findByText('TG and WW')).toBeTruthy()
     expect(screen.queryByText('Headlines')).toBeNull()
   })
 })

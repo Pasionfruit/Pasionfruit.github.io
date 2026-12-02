@@ -30,9 +30,9 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
  * workouts, what the week holds (training sessions, tasks, chores) and what is
  * on today, then the ten-day forecast and a carousel of the news (local, state,
  * national, international, tech). Each card says plainly when its source could
- * not be read. WW + TG sits folded at the bottom under Ciara.
+ * not be read. WW + TG sits folded at the bottom under "TG and WW".
  */
-export function OverviewPage({ idToken = '' }: { idToken?: string }) {
+export function OverviewPage({ idToken = '', countdown }: { idToken?: string; countdown?: ReactNode }) {
   const today = todayKey()
   const { data, refresh } = useOverview(today)
   const [showCiara, setShowCiara] = useState(false)
@@ -65,6 +65,8 @@ export function OverviewPage({ idToken = '' }: { idToken?: string }) {
           <TenDayForecast coords={weather.coords} place={weather.place} onLocate={weather.retry} />
         </section>
       ) : null}
+
+      {countdown}
 
       {!data ? <p className="sheets-meta">Loading overview…</p> : null}
 
@@ -145,7 +147,7 @@ export function OverviewPage({ idToken = '' }: { idToken?: string }) {
         className="overview-headlines"
         onToggle={(event) => setShowCiara((event.currentTarget as HTMLDetailsElement).open)}
       >
-        <summary>Ciara</summary>
+        <summary>TG and WW</summary>
         {showCiara ? (
           <div className="page-grid">
             <CiaraDashboard idToken={idToken} />

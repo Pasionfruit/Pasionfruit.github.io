@@ -62,6 +62,7 @@ import { HomeHero } from './components/HomeHero'
 import { MonthTileHeatmap, type HeatmapDay } from './components/MonthTileHeatmap'
 import { GitHubActivity } from './components/GitHubActivity'
 import { profile } from './siteContent/profile'
+import { isPersonPicked, PEOPLE, personFromSignIn, setPerson, usePerson } from './person'
 import { TrainingPrs } from './admin/garmin/TrainingPrs'
 import {
   TRAINING_VIEWS,
@@ -273,7 +274,7 @@ function App() {
           <Route path="admin" element={<AdminGate isAdmin={isAdmin} />}>
             {/* Tasks is where an admin starts, so the old hub lands there. */}
             <Route index element={<Navigate replace to="/admin/tasks" />} />
-            <Route path="health" element={<AdminHealthPage profile={profile} googleIdToken={googleIdToken} />} />
+            <Route path="health" element={<AdminHealthPage />} />
             <Route path="projects" element={<Navigate replace to="/admin/health" />} />
             <Route path="boredom" element={<Navigate replace to="/admin/health" />} />
             <Route path="tasks" element={<AdminTasksPage />} />
@@ -286,7 +287,21 @@ function App() {
             {/* The Journal page is gone. */}
             <Route path="personal" element={<Navigate replace to="/admin/tasks" />} />
             <Route path="journal" element={<Navigate replace to="/admin/tasks" />} />
-            <Route path="overview" element={<OverviewPage idToken={googleIdToken} />} />
+            <Route
+              path="overview"
+              element={
+                <OverviewPage
+                  idToken={googleIdToken}
+                  countdown={
+                    <NextEventCountdownCard
+                      title="Next Event Countdown"
+                      canWrite={profile === 'admin' && getGoogleTokenEmail(googleIdToken) === TODOIST_EDITOR_EMAIL}
+                      idToken={googleIdToken}
+                    />
+                  }
+                />
+              }
+            />
             <Route path="news" element={<Navigate replace to="/admin/overview" />} />
             {['health', 'content'].map((old) => (
               <Route key={old} path={old} element={<Navigate replace to="/admin/health" />} />
@@ -330,21 +345,21 @@ function App() {
 function AdminGate({ isAdmin }: { isAdmin: boolean }) {
   // Outlet context does not pass through a nested Outlet by itself; forward the layout's weather.
   const context = useOutletContext<WeatherHook>()
+  // Switching person in Profile remounts the pages so every list is read again for them.
+  const person = usePerson()
   if (!isAdmin) {
     return <Navigate replace to="/" />
   }
 
-  return <Outlet context={context} />
+  return <Outlet key={person} context={context} />
 }
 
 /**
- * What the admin sees at `/admin/health`: the verse of the day, daily wellness, the
- * next-event countdown, the training data and the training log. Tasks and calendar are their own pages (see
+ * What the admin sees at `/admin/health`: the verse of the day, the training log, daily
+ * wellness and the training data. The next-event countdown lives on Overview. Tasks and calendar are their own pages (see
  * AdminBarePage). Ace is not a card here — it floats over every admin page (see AceLauncher).
  */
-function AdminHealthPage({ profile, googleIdToken }: { profile: UserProfile; googleIdToken: string }) {
-  const canWrite = profile === 'admin' && getGoogleTokenEmail(googleIdToken) === TODOIST_EDITOR_EMAIL
-
+function AdminHealthPage() {
   return (
     /*
      * This page renders its own shell rather than going through AdminPage,
@@ -356,10 +371,9 @@ function AdminHealthPage({ profile, googleIdToken }: { profile: UserProfile; goo
       style={{ '--page-accent': adminDashboardsById.health.accent } as CSSProperties}
     >
       <VerseOfTheDayCard title="Verse of the day" />
-      <GarminWellnessCard title="Daily wellness" />
-      <NextEventCountdownCard title="Next Event Countdown" canWrite={canWrite} idToken={googleIdToken} />
-      <TrainingDataCard title="Training" />
       <TrainingLogCard title="Training Log" />
+      <GarminWellnessCard title="Daily wellness" />
+      <TrainingDataCard title="Training" />
     </div>
   )
 }
@@ -2783,6 +2797,38 @@ function GoogleAutoSignIn({ onToken }: { onToken: (token: string) => void }) {
   return null
 }
 
+/** Abe or Ciara: whose tasks, chores, plan and money the private pages show. Follows the sign-in until one is picked. */
+function PersonPicker() {
+  const person = usePerson()
+  const picked = isPersonPicked()
+  return (
+    <div className="person-picker" role="group" aria-label="View as">
+      <p className="summary-line">
+        Viewing as: {PEOPLE.find((entry) => entry.id === person)?.label}
+        {picked ? '' : ' (from your sign-in)'}
+      </p>
+      <div className="person-picker-options">
+        {PEOPLE.map((entry) => (
+          <button
+            key={entry.id}
+            type="button"
+            className={`secondary-action${person === entry.id ? ' is-active' : ''}`}
+            aria-pressed={person === entry.id}
+            onClick={() => setPerson(entry.id)}
+          >
+            {entry.label}
+          </button>
+        ))}
+        {picked ? (
+          <button type="button" className="secondary-action" onClick={() => setPerson(null)}>
+            Follow sign-in ({PEOPLE.find((entry) => entry.id === personFromSignIn())?.label})
+          </button>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
 function LoginPage({
   profile,
   googleIdToken,
@@ -2824,6 +2870,7 @@ function LoginPage({
           <p className="summary-line">
             Current profile: {viewAsGuest ? 'GUEST VIEW (admin)' : profile.toUpperCase()}
           </p>
+          {profile === 'admin' ? <PersonPicker /> : null}
           {isTrueAdmin ? (
             <button type="button" className="secondary-action" onClick={onToggleGuestView}>
               {viewAsGuest ? 'Return to admin view' : 'View site as guest'}

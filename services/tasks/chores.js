@@ -55,16 +55,19 @@ function cleanId(value) {
  * Creates the chore with this id, or replaces it whole if it exists. The whole chore
  * is always sent, so a save can never leave a half-updated one.
  */
-export function saveChore(file, id, input) {
+export function saveChore(file, id, input, owner = 'abe') {
   const chore = {
     id: cleanId(id),
     name: cleanName(input.name),
     category: cleanCategory(input.category),
     intervalDays: cleanInterval(input.intervalDays),
     lastDone: cleanLastDone(input.lastDone),
+    owner,
   }
   const chores = readChores(file)
   const index = chores.findIndex((existing) => existing.id === chore.id)
+  // A chore stays on the list it was made on, whoever saves it.
+  if (index !== -1 && chores[index].owner) chore.owner = chores[index].owner
   if (index === -1) chores.push(chore)
   else chores[index] = chore
   writeList(file, chores)

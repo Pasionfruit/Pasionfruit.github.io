@@ -88,6 +88,11 @@ function eventDateInDays(days: number) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T07:00`
 }
 
+/** The countdown lives on Overview. */
+function renderOverviewPage(email = 'pasionabe@gmail.com') {
+  return renderAdminPage('/admin/overview', email)
+}
+
 function renderTrainingPage(email = 'pasionabe@gmail.com') {
   return renderAdminPage('/admin/training', email)
 }
@@ -496,7 +501,7 @@ describe('site sections and dashboards', () => {
 
   it('shows countdown edit fields only after pressing pencil in admin view', async () => {
     const user = userEvent.setup()
-    renderTrainingPage()
+    renderOverviewPage()
 
     const heading = await screen.findByRole('heading', { name: 'Next Event Countdown' })
     const card = heading.closest('article')
@@ -517,7 +522,7 @@ describe('site sections and dashboards', () => {
   })
 
   it('counts down to the soonest event still ahead', async () => {
-    renderTrainingPage()
+    renderOverviewPage()
 
     const heading = await screen.findByRole('heading', { name: 'Next Event Countdown' })
     const card = heading.closest('article')
@@ -535,7 +540,7 @@ describe('site sections and dashboards', () => {
     repoMocks.getEvents.mockResolvedValueOnce([
       { event_id: 'event-0', event_name: 'Spring 10K', event_date: eventDateInDays(-30) },
     ])
-    renderTrainingPage()
+    renderOverviewPage()
 
     const heading = await screen.findByRole('heading', { name: 'Next Event Countdown' })
     const card = heading.closest('article')
@@ -548,7 +553,7 @@ describe('site sections and dashboards', () => {
 
   it('lets the admin add, edit, and delete events by title and date', async () => {
     const user = userEvent.setup()
-    renderTrainingPage()
+    renderOverviewPage()
 
     const heading = await screen.findByRole('heading', { name: 'Next Event Countdown' })
     const card = heading.closest('article')

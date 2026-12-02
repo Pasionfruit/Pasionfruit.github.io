@@ -5,4 +5,5 @@
 !services/tasks/chores.js
 !services/tasks/food.js
 !services/tasks/recurrence.js
+!services/tasks/people.js
 !services/tasks/finance.js

@@ -17,7 +17,11 @@ const number = (value) => (Number.isFinite(value) ? value : null)
 const text = (value) => (typeof value === 'string' ? value : '')
 
 /** Trims the finance app's overview reply to the Finance tab's summary. */
-export function summarizeOverview(overview) {
+export function summarizeOverview(overview, person = 'abe') {
+  // The finance app splits only net worth by person. The share is matched by first name and sent as a number alone.
+  const people = Array.isArray(overview?.by_person) ? overview.by_person : []
+  const mine = people.find((entry) => text(entry?.person).trim().toLowerCase().startsWith(person))
+
   const bills = Array.isArray(overview?.upcoming_bills) ? overview.upcoming_bills : []
   const cards = Array.isArray(overview?.cards_due) ? overview.cards_due : []
   const attention = Array.isArray(overview?.needs_attention) ? overview.needs_attention : []
@@ -25,6 +29,7 @@ export function summarizeOverview(overview) {
   return {
     asOf: text(overview?.as_of),
     netWorth: number(overview?.net_worth),
+    yourNetWorth: number(mine?.net_worth),
     netWorthChange30d: number(overview?.net_worth_change_30d),
     cash: number(overview?.cash),
     investments: number(overview?.investments),
@@ -56,7 +61,7 @@ export function summarizeOverview(overview) {
  * Reads the finance app and summarizes it. `baseUrl` is empty when it is not
  * configured. Returns `{ status, payload }` like the other proxies here.
  */
-export async function fetchFinanceSummary(baseUrl, fetchImpl = fetch) {
+export async function fetchFinanceSummary(baseUrl, fetchImpl = fetch, person = 'abe') {
   if (!baseUrl) return { status: 503, payload: { error: 'Finance is not configured (FINANCE_API_URL).' } }
 
   let upstream
@@ -69,7 +74,7 @@ export async function fetchFinanceSummary(baseUrl, fetchImpl = fetch) {
   if (!upstream.ok) return { status: 502, payload: { error: `The finance app answered ${upstream.status}.` } }
 
   try {
-    return { status: 200, payload: summarizeOverview(await upstream.json()) }
+    return { status: 200, payload: summarizeOverview(await upstream.json(), person) }
   } catch {
     return { status: 502, payload: { error: 'The finance app sent something unreadable.' } }
   }

@@ -21,3 +21,4 @@
 .finance-label::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 0.45rem; border-radius: 50%; background: var(--page-accent); vertical-align: 1px; }
 .finance-big { text-decoration: underline; text-decoration-color: var(--page-accent); text-decoration-thickness: 3px; text-underline-offset: 6px; }
 .finance-card { border-color: color-mix(in srgb, var(--page-accent) 40%, var(--border)); }
+.person-picker-options { display: flex; flex-wrap: wrap; gap: 0.4rem; }

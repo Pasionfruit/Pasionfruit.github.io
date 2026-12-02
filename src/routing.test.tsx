@@ -553,12 +553,18 @@ describe('admin routing', () => {
     expect(document.querySelectorAll('.admin-quick-link')).toHaveLength(0)
   })
 
-  it('puts the next event countdown and the training cards on Health, no Training of the Day, no Milestones', async () => {
+  it('orders Health as verse, training log, daily wellness, training, with the countdown on Overview', async () => {
     renderAt('/admin/health', ADMIN_EMAIL)
 
-    const countdown = await screen.findByRole('heading', { name: 'Next Event Countdown' })
+    const verse = await screen.findByRole('heading', { name: 'Verse of the day' })
+    const log = await screen.findByRole('heading', { name: 'Training Log' })
+    const wellness = await screen.findByRole('heading', { name: 'Daily wellness', level: 3 })
     const workouts = await screen.findByRole('tab', { name: 'Workouts' })
-    expect(countdown.compareDocumentPosition(workouts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(before(verse, log)).toBe(true)
+    expect(before(log, wellness)).toBe(true)
+    expect(before(wellness, workouts)).toBe(true)
+    expect(screen.queryByRole('heading', { name: 'Next Event Countdown' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Training of the Day' })).toBeNull()
     const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent)
     expect(tabs).toEqual(expect.arrayContaining(['Workouts', 'Runs', 'Swims', 'Bikes']))
@@ -588,6 +594,7 @@ describe('admin routing', () => {
     for (const name of ['Sleep', 'This week', 'Today']) {
       expect(await screen.findByRole('region', { name })).toBeTruthy()
     }
+    expect(await screen.findByRole('heading', { name: 'Next Event Countdown' })).toBeTruthy()
     cleanup()
 
     renderAt('/admin/news', ADMIN_EMAIL)
@@ -602,7 +609,7 @@ describe('admin routing', () => {
     },
   )
 
-  it('shows the news carousel and folds WW + TG under Ciara, and sends /admin/ciara there', async () => {
+  it('shows the news carousel and folds WW + TG under TG and WW, and sends /admin/ciara there', async () => {
     const user = userEvent.setup()
     renderAt('/admin/ciara', ADMIN_EMAIL)
     expect(pageTitle()).toBe('Overview')
@@ -611,7 +618,7 @@ describe('admin routing', () => {
     expect(screen.getAllByRole('region', { name: /^(Local|State|National|International|Tech)$/ })).toHaveLength(1)
     expect(screen.queryByRole('heading', { name: 'WW + TG' })).toBeNull()
 
-    await user.click(await screen.findByText('Ciara'))
+    await user.click(await screen.findByText('TG and WW'))
 
     expect(await screen.findByRole('heading', { name: 'WW + TG' })).toBeTruthy()
   })
@@ -622,7 +629,6 @@ describe('admin routing', () => {
     expect(await screen.findByRole('heading', { name: 'Verse of the day' })).toBeTruthy()
     expect(await screen.findByRole('heading', { name: 'Daily wellness', level: 3 })).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Progress' })).toBeNull()
-    expect(await screen.findByRole('heading', { name: 'Next Event Countdown' })).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Projects' })).toBeNull()
     expect(screen.queryByRole('heading', { name: '365 Challenges' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Decision maker' })).toBeNull()

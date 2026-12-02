@@ -40,6 +40,16 @@ const overview = () => ({
   needs_attention: [{ institution_name: 'Some Bank', status: 'reconnect', status_detail: 'login required: details' }],
 })
 
+describe('summarizeOverview by person', () => {
+  it('picks the viewer own share of net worth, and nothing else about the split', () => {
+    const split = { ...overview(), by_person: [{ person: 'Abe', net_worth: 10 }, { person: 'Ciara', net_worth: 20 }] }
+    expect(summarizeOverview(split, 'ciara').yourNetWorth).toBe(20)
+    expect(summarizeOverview(split, 'abe').yourNetWorth).toBe(10)
+    expect(JSON.stringify(summarizeOverview(split, 'abe'))).not.toContain('Ciara')
+    expect(summarizeOverview(overview(), 'abe').yourNetWorth).toBeNull()
+  })
+})
+
 describe('summarizeOverview', () => {
   it('keeps the high-level numbers under the names the tab uses', () => {
     expect(summarizeOverview(overview())).toMatchObject({

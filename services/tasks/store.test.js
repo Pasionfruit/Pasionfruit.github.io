@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
+import { forPerson } from './people.js'
 import { createTask, deleteTask, readTasks, reorderTasks, TaskInputError, updateTask } from './store.js'
 
 let dir
@@ -108,5 +109,16 @@ describe('repeating and ordering', () => {
     reorderTasks(file, [c.id, a.id])
     expect(readTasks(file).map((task) => task.title)).toEqual(['c', 'b', 'a'])
     expect(b.title).toBe('b')
+  })
+})
+
+describe('people', () => {
+  it('keeps a task on the list of whoever made it, and old tasks on his list', () => {
+    const mine = createTask(file, { title: 'Hers', section: 'etc', owner: 'ciara' })
+    const other = createTask(file, { title: 'His', section: 'etc' })
+    expect(mine.owner).toBe('ciara')
+    expect(other.owner).toBe('abe')
+    expect(forPerson([{ id: 'old' }, mine, other], 'abe').map((task) => task.id)).toEqual(['old', other.id])
+    expect(forPerson([{ id: 'old' }, mine, other], 'ciara')).toEqual([mine])
   })
 })
