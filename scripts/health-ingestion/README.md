@@ -135,6 +135,23 @@ Shortcut (Automation → Time of Day, **Run Immediately**; see the unlock note u
 
 Re-sending a workout replaces its row, so overlapping days are safe.
 
+#### Hevy API sync (replaces the Shortcut)
+
+`ingest_hevy.py` reads Hevy's API and writes into the same `apple_workouts` table, keyed by the
+workout's start minute in this PC's local time, so it replaces what the Shortcut sent rather than
+doubling it. A session keeps its Hevy name on the site ("Push Day (Hevy)"). The API gives a title, start
+and end, so duration only: no calories or heart rate, and no sets or reps are copied.
+
+Add to `config.env` (never commit it): `HEVY_API_KEY` (Hevy app, Settings, Developer; needs Hevy Pro)
+and `WORKOUT_INGEST_KEY` (the Worker's secret, set as above). Then:
+```bash
+python ingest_hevy.py --dry-run        # list what the last 7 days would send
+python ingest_hevy.py --days 120       # one-time backfill
+python -m unittest test_ingest_hevy    # tests
+```
+`garmin-sync.cmd` runs it at 09:00 and 21:00 with the Garmin sync. With no `HEVY_API_KEY` it skips
+without failing, so it stays quiet until the key is added.
+
 ### Ringconn
 1. Open the Ringconn app → Profile → Export Data → CSV
 2. Transfer the file to your computer

@@ -33,6 +33,12 @@ function activityTypeOf(raw: string): string {
   return snake.includes('strength') ? 'strength_training' : snake
 }
 
+/** A Hevy session keeps its own name ("Push Day (Hevy)") when it has one, else "Strength (Hevy)". */
+function hevyTitle(raw: string): string {
+  const named = raw.replace(/hevy/gi, '').replace(/^[\s:()-]+|[\s:()-]+$/g, '')
+  return named ? `${named} (Hevy)` : 'Strength (Hevy)'
+}
+
 /** The same session logged twice: one date, durations within 20% (and never under 5 minutes apart). */
 function sameSession(workout: GarminHealthRecord, others: GarminHealthRecord[]): boolean {
   const minutes = Number.parseFloat(workout.duration_min)
@@ -69,7 +75,7 @@ export function mergeAppleWorkouts(
     const record: GarminHealthRecord = {
       date,
       activity_type: fromHevy ? 'strength_training' : activityTypeOf(type),
-      title: fromHevy ? 'Strength (Hevy)' : text(row.title) || type || 'Workout',
+      title: fromHevy ? hevyTitle(text(row.title)) : text(row.title) || type || 'Workout',
       distance_mi: text(row.distance_mi),
       duration_min: minutesOf(text(row.duration_min)),
       avg_hr: text(row.avg_hr),
