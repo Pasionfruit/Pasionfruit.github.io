@@ -5,10 +5,10 @@ export type SectionId = 'experiences' | 'personal-sites' | 'gaming' | 'training'
  * The private dashboards, available only to the admin Google account.
  * 'tasks' is the signed-in landing page.
  */
-export type AdminDashboardId = 'health' | 'tasks' | 'calendar' | 'finance' | 'news'
+export type AdminDashboardId = 'health' | 'tasks' | 'calendar' | 'finance' | 'overview'
 
 /** Icon key for the admin top-bar nav, mapped to a component in App.tsx. */
-export type AdminIconId = 'health' | 'tasks' | 'calendar' | 'finance' | 'news'
+export type AdminIconId = 'health' | 'tasks' | 'calendar' | 'finance' | 'overview'
 
 export type PageCard = {
   title: string

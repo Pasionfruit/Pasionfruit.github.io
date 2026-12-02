@@ -516,8 +516,8 @@ describe('admin routing', () => {
     renderAt('/', ADMIN_EMAIL)
 
     const labels = [...document.querySelectorAll('.admin-nav-link')].map((link) => link.textContent?.trim())
-    // Tasks is in the middle; wellness and Progress live on Health, headlines and WW + TG on News.
-    expect(labels).toEqual(['Calendar', 'Health', 'Tasks', 'Finance', 'News'])
+    // Tasks is in the middle; wellness and Progress live on Health, the headlines and WW + TG folded under Overview.
+    expect(labels).toEqual(['Calendar', 'Health', 'Tasks', 'Finance', 'Overview'])
   })
 
   it.each(['/admin/journal', '/admin/personal'])('sends the removed Journal page %s to Tasks', async (path) => {
@@ -563,7 +563,7 @@ describe('admin routing', () => {
     const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent)
     expect(tabs).toEqual(expect.arrayContaining(['Workouts', 'Runs', 'Swims', 'Bikes']))
     expect(tabs).not.toContain('Health')
-    expect(tabs).not.toContain('News')
+    expect(tabs).not.toContain('Overview')
     expect(screen.queryByRole('heading', { name: 'Milestones' })).toBeNull()
   })
 
@@ -582,14 +582,16 @@ describe('admin routing', () => {
     expect(await screen.findByText('Personal records arrive with the next Garmin sync.')).toBeTruthy()
   })
 
-  it('brings Overview back as News, with the headlines', async () => {
-    renderAt('/admin/news', ADMIN_EMAIL)
-    expect(pageTitle()).toBe('News')
-    expect(await screen.findByRole('heading', { name: 'Local' })).toBeTruthy()
+  it('renders the Overview with its recap cards, and sends /admin/news there', async () => {
+    renderAt('/admin/overview', ADMIN_EMAIL)
+    expect(pageTitle()).toBe('Overview')
+    for (const name of ['Sleep', 'Fitness today', 'This week', 'Today']) {
+      expect(await screen.findByRole('region', { name })).toBeTruthy()
+    }
     cleanup()
 
-    renderAt('/admin/overview', ADMIN_EMAIL)
-    expect(pageTitle()).toBe('News')
+    renderAt('/admin/news', ADMIN_EMAIL)
+    expect(pageTitle()).toBe('Overview')
   })
 
   it.each(['/admin/projects', '/admin/content', '/admin/boredom'])(
@@ -600,12 +602,16 @@ describe('admin routing', () => {
     },
   )
 
-  it('puts WW + TG on News and sends /admin/ciara there', async () => {
+  it('folds the headlines and WW + TG under the Overview, and sends /admin/ciara there', async () => {
+    const user = userEvent.setup()
     renderAt('/admin/ciara', ADMIN_EMAIL)
+    expect(pageTitle()).toBe('Overview')
+    expect(screen.queryByRole('heading', { name: 'Local' })).toBeNull()
+
+    await user.click(await screen.findByText('Headlines'))
 
     expect(await screen.findByRole('heading', { name: 'WW + TG' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Local' })).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: 'Chores' })).toBeNull()
   })
 
   it('puts the verse, daily wellness and training on the Health tab, with no Progress, decision maker, news or WW + TG', async () => {

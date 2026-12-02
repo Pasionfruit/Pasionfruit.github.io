@@ -9,11 +9,11 @@ import { Pager } from '../components/Pager'
 import { dayKey, eventDayKeys, eventTimeLabelForDay } from './calendarDays'
 import { getCalendarEvents, type CalendarEventRecord } from '../data/sheets/repositories'
 import type { ConnectionStatus } from './integrations/types'
-import { dueDateKey } from '../data/todoist/dates'
-import type { TodoistTask } from '../data/todoist/types'
-import { useTodoistData } from '../tasks/useTodoistData'
-import { AddTaskForm, TaskList } from '../tasks/TaskList'
-import { sortByPriorityThenDue } from '../tasks/grouping'
+import type { LocalTask } from '../data/localTasks/client'
+import { useLocalTasks } from '../tasks/useLocalTasks'
+import { AddLocalTaskForm } from '../tasks/AddLocalTaskForm'
+import { sortOpenTasks } from '../tasks/taskDay'
+import { useFinance, useFinanceMonth } from '../finance/useFinance'
 import { isFilled, useMealPlan } from './meals/mealPlan'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -57,6 +57,9 @@ function getStatus(idToken: string): ConnectionStatus {
   return { state: 'connected', message: 'Reading your Google and Apple calendars.', steps: [] }
 }
 
+const moneyFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
+const moneyText = (value: number, revealed: boolean) => (revealed ? moneyFormat.format(value) : '$•••••')
+
 /**
  * A month grid: compact day cells with a dot when something is on, and a
  * panel below it listing that day's events, tasks and meals on tap. Seven narrow columns fit a phone
@@ -64,23 +67,19 @@ function getStatus(idToken: string): ConnectionStatus {
  * do.
  *
  * It opens on today's month with today already selected, so arriving on the
- * page shows what is on today. The day's tasks carry the same add, edit,
- * complete and delete controls as the Upcoming view on the task manager.
+ * page shows what is on today. One place for the day: the Google and Apple
+ * calendars, the tasks kept on the homelab (tick them off or add one), meals,
+ * and money (what moved that day, and bills and cards due), the money hidden
+ * until you ask.
  */
 export function CalendarWeekCard({
   title,
   idToken,
   weather,
-  todoistConfigured = false,
-  canEditTasks = false,
 }: {
   title: string
   idToken: string
   weather: WeatherHook
-  /** Whether a Todoist token is set; without one the day panel shows no tasks. */
-  todoistConfigured?: boolean
-  /** Whether this account may add, edit, complete and delete tasks. */
-  canEditTasks?: boolean
 }) {
   const status = getStatus(idToken)
 
@@ -92,10 +91,11 @@ export function CalendarWeekCard({
   const [errors, setErrors] = useState<string[]>([])
   const [appleConfigured, setAppleConfigured] = useState(true)
   const [isLoading, setIsLoading] = useState(status.state === 'connected')
-  // Todoist tasks, so a selected day shows what is due as well as what is booked.
-  const store = useTodoistData(todoistConfigured)
+  // The tasks on the homelab, so a selected day shows what is due as well as what is booked.
+  const store = useLocalTasks()
   const tasks = store.tasks
-  const [editingTaskId, setEditingTaskId] = useState<string | null>(null)
+  const [showMoney, setShowMoney] = useState(false)
+  const financeDays = useFinanceMonth(`${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`)
   // Today is selected on arrival, so the day's activity is on screen without a tap.
   const [selectedDayKey, setSelectedDayKey] = useState<string | null>(() => dayKey(new Date()))
   // The radar and hourly forecast share the card with the month grid.
@@ -140,11 +140,12 @@ export function CalendarWeekCard({
   }, [status.state, idToken, month])
 
   const tasksByDay = useMemo(() => {
-    const map: Record<string, TodoistTask[]> = {}
+    const map: Record<string, LocalTask[]> = {}
     const today = dayKey(new Date())
 
     for (const task of tasks) {
-      const key = dueDateKey(task)
+      if (task.done) continue
+      const key = task.due
       if (!key) continue
       // Overdue work is still on today's plate.
       const day = key < today ? today : key
@@ -192,10 +193,25 @@ export function CalendarWeekCard({
   const mealPlan = useMealPlan()
   const selectedMeals = selectedDayKey ? (mealPlan[selectedDayKey] ?? []).filter(isFilled) : []
   const selectedTasks = useMemo(
-    // Only what is due that day: a subtask stands alone, without the parents it sits under.
-    () => sortByPriorityThenDue(selectedDayKey ? (tasksByDay[selectedDayKey] ?? []) : []),
+    () => sortOpenTasks(selectedDayKey ? (tasksByDay[selectedDayKey] ?? []) : []),
     [tasksByDay, selectedDayKey],
   )
+
+  // Money: what moved each day of the month on screen, plus the bills and cards due soon.
+  const moneyByDay = useMemo(() => new Map(financeDays.map((day) => [day.date, day])), [financeDays])
+  const finance = useFinance()
+  const dueByDay = useMemo(() => {
+    const map: Record<string, string[]> = {}
+    for (const bill of finance.summary?.upcomingBills ?? []) {
+      if (bill.date) (map[bill.date] ??= []).push(bill.name)
+    }
+    for (const card of finance.summary?.cardsDue ?? []) {
+      if (card.dueDate) (map[card.dueDate] ??= []).push(`${card.name} payment`)
+    }
+    return map
+  }, [finance.summary])
+  const selectedMoney = selectedDayKey ? moneyByDay.get(selectedDayKey) : undefined
+  const selectedDue = selectedDayKey ? (dueByDay[selectedDayKey] ?? []) : []
 
   return (
     <article className="info-card admin-card admin-card-wide">
@@ -292,6 +308,7 @@ export function CalendarWeekCard({
                   const key = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
                   const dayEvents = eventsByDay[key] ?? []
                   const dayTasks = tasksByDay[key] ?? []
+                  const hasMoney = moneyByDay.has(key) || (dueByDay[key]?.length ?? 0) > 0
                   const hasEvents = dayEvents.length > 0
 
                   return (
@@ -309,7 +326,7 @@ export function CalendarWeekCard({
                       }
                     >
                       <span>{day}</span>
-                      {hasEvents || dayTasks.length > 0 ? (
+                      {hasEvents || dayTasks.length > 0 || hasMoney ? (
                         <span className="calendar-event-dots" aria-hidden="true">
                           {dayEvents.slice(0, 2).map((event, dotIndex) => (
                             <span
@@ -317,7 +334,8 @@ export function CalendarWeekCard({
                               className={`calendar-event-dot source-${event.source}`}
                             />
                           ))}
-                          {dayTasks.length > 0 ? <span className="calendar-event-dot source-todoist" /> : null}
+                          {dayTasks.length > 0 ? <span className="calendar-event-dot source-task" /> : null}
+                          {hasMoney ? <span className="calendar-event-dot source-finance" /> : null}
                         </span>
                       ) : null}
                     </button>
@@ -338,35 +356,69 @@ export function CalendarWeekCard({
                 </button>
               </div>
 
-              {selectedTasks.length > 0 || (todoistConfigured && canEditTasks) ? (
+              <h5 className="calendar-dialog-section">Tasks</h5>
+              {store.error ? (
+                <p className="sheets-error" role="alert">
+                  {store.error}
+                </p>
+              ) : null}
+              {selectedTasks.length > 0 ? (
+                <ul className="admin-calendar-day-list calendar-day-tasks">
+                  {selectedTasks.map((task) => (
+                    <li key={task.id} className="source-task">
+                      <button
+                        type="button"
+                        className="task-check"
+                        data-priority="4"
+                        aria-label={`Complete ${task.title}`}
+                        onClick={() => void store.setDone(task.id, true)}
+                      />
+                      <span className="calendar-event-title">{task.title}</span>
+                      {selectedDayKey === todayKey && task.due < todayKey ? (
+                        <span className="calendar-event-source">due {task.due}</span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <AddLocalTaskForm
+                key={selectedDayKey}
+                store={store}
+                defaultSection="work"
+                defaultDue={selectedDayKey}
+              />
+
+              {selectedMoney || selectedDue.length > 0 ? (
                 <>
-                  <h5 className="calendar-dialog-section">Tasks</h5>
-                  {store.writeError ? (
-                    <p className="sheets-error" role="alert">
-                      {store.writeError}
-                    </p>
-                  ) : null}
-                  {selectedTasks.length > 0 ? (
-                    <div className="calendar-day-tasks">
-                    <TaskList
-                      tasks={selectedTasks}
-                      store={store}
-                      canEdit={canEditTasks}
-                      editingTaskId={editingTaskId}
-                      onEditToggle={setEditingTaskId}
-                      // Overdue work rolls onto today, so today's list shows each task's own date.
-                      showDate={selectedDayKey === todayKey}
-                      emptyMessage=""
-                      orderKey={`day:${selectedDayKey}`}
-                    />
-                    </div>
-                  ) : null}
-                  <AddTaskForm
-                    store={store}
-                    canEdit={canEditTasks && todoistConfigured}
-                    defaultDueDate={selectedDayKey}
-                    editingTaskId={editingTaskId}
-                  />
+                  <h5 className="calendar-dialog-section">
+                    Money{' '}
+                    <button
+                      type="button"
+                      className="calendar-day-panel-close"
+                      onClick={() => setShowMoney((value) => !value)}
+                    >
+                      {showMoney ? 'Hide numbers' : 'Show numbers'}
+                    </button>
+                  </h5>
+                  <ul className="admin-calendar-day-list">
+                    {selectedMoney && selectedMoney.spent !== 0 ? (
+                      <li className="source-finance">
+                        <span className="calendar-event-title">Spent</span>
+                        <span className="calendar-event-location">{moneyText(selectedMoney.spent, showMoney)}</span>
+                      </li>
+                    ) : null}
+                    {selectedMoney && selectedMoney.earned !== 0 ? (
+                      <li className="source-finance">
+                        <span className="calendar-event-title">Earned</span>
+                        <span className="calendar-event-location">{moneyText(selectedMoney.earned, showMoney)}</span>
+                      </li>
+                    ) : null}
+                    {selectedDue.map((name) => (
+                      <li key={name} className="source-finance">
+                        <span className="calendar-event-title">{name} due</span>
+                      </li>
+                    ))}
+                  </ul>
                 </>
               ) : null}
 
@@ -402,7 +454,7 @@ export function CalendarWeekCard({
                 </>
               ) : null}
 
-              {selectedEvents.length === 0 && selectedTasks.length === 0 && selectedMeals.length === 0 ? (
+              {selectedEvents.length === 0 && selectedTasks.length === 0 && selectedMeals.length === 0 && !selectedMoney && selectedDue.length === 0 ? (
                 <p className="sheets-meta">Nothing scheduled.</p>
               ) : null}
             </section>

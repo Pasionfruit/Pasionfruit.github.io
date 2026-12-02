@@ -47,9 +47,9 @@ const ROUTE_META: Record<string, RouteMeta> = {
     ads: false,
     index: false,
   },
-  '/admin/news': {
-    title: `News — ${SITE_NAME}`,
-    description: 'Private news dashboard.',
+  '/admin/overview': {
+    title: `Overview — ${SITE_NAME}`,
+    description: 'Private recap of sleep, fitness and the week.',
     ads: false,
     index: false,
   },

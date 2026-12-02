@@ -9,22 +9,23 @@ const calendarMocks = vi.hoisted(() => ({
 
 vi.mock('../data/sheets/repositories', () => calendarMocks)
 
-const todoistMocks = vi.hoisted(() => ({
-  getActiveTasks: vi.fn(),
-  getProjects: vi.fn(),
-  getSections: vi.fn(),
-  createTaskDetailed: vi.fn(),
-  updateTask: vi.fn(),
-  rescheduleTask: vi.fn(),
-  closeTask: vi.fn(),
-  deleteTask: vi.fn(),
+const local = vi.hoisted(() => ({
+  listLocalTasks: vi.fn(),
+  createLocalTask: vi.fn(),
+  updateLocalTask: vi.fn(),
+  deleteLocalTask: vi.fn(),
+  request: vi.fn(),
 }))
 
-vi.mock('../data/todoist/repositories', () => todoistMocks)
+vi.mock('../data/localTasks/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../data/localTasks/client')>()),
+  ...local,
+}))
 
 import { CalendarWeekCard } from './CalendarWeekCard'
 import type { WeatherHook } from '../weather/useWeather'
 import { addDaysToKey, todayKey } from '../data/todoist/dates'
+import type { LocalTask } from '../data/localTasks/client'
 
 // No location yet: the radar and hourly pages show their waiting messages.
 const noWeather: WeatherHook = {
@@ -43,26 +44,22 @@ beforeEach(() => {
   window.localStorage.clear()
   vi.stubEnv('VITE_SHEETS_API_BASE_URL', 'https://script.google.com/macros/s/test/exec')
   calendarMocks.getCalendarEvents.mockResolvedValue({ events: [], errors: [], appleConfigured: true })
-  todoistMocks.getActiveTasks.mockResolvedValue([])
-  todoistMocks.getProjects.mockResolvedValue([{ id: 'proj-1', name: 'Inbox', is_inbox_project: true, child_order: 0 }])
-  todoistMocks.getSections.mockResolvedValue([])
-  todoistMocks.closeTask.mockResolvedValue(undefined)
-  todoistMocks.createTaskDetailed.mockResolvedValue(task({ id: 'new-1', content: 'Fresh task' }))
+  local.listLocalTasks.mockResolvedValue([])
+  local.createLocalTask.mockImplementation(async (draft) => task({ id: 'new-1', ...draft }))
+  local.updateLocalTask.mockImplementation(async (id, patch) => task({ id, ...patch }))
+  // The finance app is off unless a test says otherwise.
+  local.request.mockRejectedValue(new Error('offline'))
 })
 
-function task(overrides: Record<string, unknown>) {
+function task(overrides: Partial<LocalTask>): LocalTask {
   return {
     id: 'task-1',
-    parent_id: null,
-    project_id: 'proj-1',
-    section_id: null,
-    content: 'A task',
-    description: '',
-    labels: [],
-    priority: 4,
-    is_completed: false,
-    child_order: 0,
-    due: null,
+    title: 'A task',
+    section: 'work',
+    due: '',
+    done: false,
+    doneAt: '',
+    createdAt: '2026-12-01T00:00:00.000Z',
     ...overrides,
   }
 }
@@ -119,50 +116,58 @@ describe('CalendarWeekCard', () => {
     expect(todayCell?.getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('gives the selected day the same task controls as Upcoming: add, complete', async () => {
+  it('shows the selected day tasks from the homelab, and lets you add and complete them', async () => {
     const user = userEvent.setup()
     const today = todayKey()
-    todoistMocks.getActiveTasks.mockResolvedValue([
-      task({ id: 'today-1', content: 'Standup notes', priority: 2, due: { date: today } }),
-      task({ id: 'later-1', content: 'Quarterly review', due: { date: addDaysToKey(today, 1) } }),
+    local.listLocalTasks.mockResolvedValue([
+      task({ id: 'today-1', title: 'Standup notes', due: today }),
+      task({ id: 'later-1', title: 'Quarterly review', due: addDaysToKey(today, 1) }),
+      task({ id: 'undated', title: 'No date' }),
     ])
-    render(
-      <CalendarWeekCard
-        title="Calendar and Weather"
-        idToken="token"
-        weather={noWeather}
-        todoistConfigured
-        canEditTasks
-      />,
-    )
+    render(<CalendarWeekCard title="Calendar and Weather" idToken="token" weather={noWeather} />)
 
     expect(await screen.findByText('Standup notes')).toBeTruthy()
     expect(screen.queryByText('Quarterly review')).toBeNull()
+    expect(screen.queryByText('No date')).toBeNull()
 
-    await user.click(screen.getByRole('button', { name: /Add task/ }))
-    await user.type(screen.getByLabelText('New task name'), 'Fresh task')
-    // The new task defaults to the selected day.
-    expect((screen.getByLabelText('New task due date') as HTMLInputElement).value).toBe(today)
     await user.click(screen.getByRole('button', { name: 'Add task' }))
+    await user.type(screen.getByLabelText('Task title'), 'Fresh task')
+    // The new task defaults to the selected day.
+    expect((screen.getByLabelText('Due date') as HTMLInputElement).value).toBe(today)
+    await user.click(screen.getByRole('button', { name: 'Add' }))
     await waitFor(() =>
-      expect(todoistMocks.createTaskDetailed).toHaveBeenCalledWith(
-        expect.objectContaining({ content: 'Fresh task', dueDate: today }),
-      ),
+      expect(local.createLocalTask).toHaveBeenCalledWith({ title: 'Fresh task', section: 'work', due: today }),
     )
 
     await user.click(screen.getByRole('button', { name: 'Complete Standup notes' }))
-    await waitFor(() => expect(todoistMocks.closeTask).toHaveBeenCalledWith('today-1'))
+    await waitFor(() => expect(local.updateLocalTask).toHaveBeenCalledWith('today-1', { done: true }))
   })
 
-  it('shows tasks read-only, with no add form, when the account cannot edit', async () => {
-    todoistMocks.getActiveTasks.mockResolvedValue([
-      task({ id: 'today-1', content: 'Standup notes', due: { date: todayKey() } }),
-    ])
-    render(<CalendarWeekCard title="Calendar and Weather" idToken="token" weather={noWeather} todoistConfigured />)
+  it('rolls an overdue task onto today', async () => {
+    local.listLocalTasks.mockResolvedValue([task({ id: 'old', title: 'Slipped', due: '2020-01-01' })])
+    render(<CalendarWeekCard title="Calendar and Weather" idToken="token" weather={noWeather} />)
 
-    expect(await screen.findByText('Standup notes')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /Add task/ })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Complete Standup notes' })).toHaveProperty('disabled', true)
+    expect(await screen.findByText('Slipped')).toBeTruthy()
+  })
+
+  it('shows what moved on the day under Money, hidden until asked', async () => {
+    const user = userEvent.setup()
+    const today = todayKey()
+    local.request.mockImplementation(async (path: string) => {
+      if (path.startsWith('/finance/calendar')) return { month: '', days: [{ date: today, spent: 1234, earned: 0 }] }
+      if (path === '/finance/summary') {
+        return { upcomingBills: [{ name: 'Spotify', date: today, amount: 14 }], cardsDue: [], needsAttention: [] }
+      }
+      throw new Error('unexpected ' + path)
+    })
+    render(<CalendarWeekCard title="Calendar and Weather" idToken="token" weather={noWeather} />)
+
+    expect(await screen.findByText('Spotify due')).toBeTruthy()
+    expect(screen.getByText('$•••••')).toBeTruthy()
+    expect(document.body.textContent).not.toContain('1,234')
+
+    await user.click(screen.getByRole('button', { name: 'Show numbers' }))
+    expect(screen.getByText('$1,234')).toBeTruthy()
   })
 
   it('shows the radar and hourly forecast as pages of the month view', async () => {

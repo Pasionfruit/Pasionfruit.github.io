@@ -6,7 +6,7 @@ import type { AdminDashboardId, AdminDashboardMeta } from './shared'
  *
  * Tasks sits in the middle and is where an admin lands. Health keeps the verse,
  * daily wellness, the next-event countdown and the training data and log; Finance is
- * a high-level money glance; News is the headlines.
+ * a high-level money glance; Overview is a very high-level recap of the day and week.
  */
 export const adminDashboards: AdminDashboardMeta[] = [
   {
@@ -46,13 +46,13 @@ export const adminDashboards: AdminDashboardMeta[] = [
     eyebrow: 'Money',
   },
   {
-    id: 'news',
-    title: 'News',
-    path: '/admin/news',
-    icon: 'news',
-    summary: 'Local, city, national, international and tech headlines, plus WW + TG',
+    id: 'overview',
+    title: 'Overview',
+    path: '/admin/overview',
+    icon: 'overview',
+    summary: 'Sleep, fitness and the week at a glance, with the headlines folded below',
     accent: '#14b8a6',
-    eyebrow: 'Headlines',
+    eyebrow: 'Recap',
   },
 ]
 

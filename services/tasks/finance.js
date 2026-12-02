@@ -74,3 +74,40 @@ export async function fetchFinanceSummary(baseUrl, fetchImpl = fetch) {
     return { status: 502, payload: { error: 'The finance app sent something unreadable.' } }
   }
 }
+
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
+
+/**
+ * One month of the finance app's day-by-day calendar, trimmed to the days that had
+ * money move: the date and what was spent and earned. The finance app's own day notes,
+ * transaction counts and month stats stay behind.
+ */
+export function summarizeCalendar(calendar) {
+  const days = Array.isArray(calendar?.days) ? calendar.days : []
+  return {
+    month: text(calendar?.month),
+    days: days
+      .map((day) => ({ date: text(day.date), spent: number(day.spent) ?? 0, earned: number(day.earned) ?? 0 }))
+      .filter((day) => day.date && (day.spent !== 0 || day.earned !== 0)),
+  }
+}
+
+/** Reads one month (`YYYY-MM`) from the finance app and trims it. Same `{ status, payload }` shape as the summary. */
+export async function fetchFinanceCalendar(baseUrl, month, fetchImpl = fetch) {
+  if (!baseUrl) return { status: 503, payload: { error: 'Finance is not configured (FINANCE_API_URL).' } }
+  if (!MONTH.test(month ?? '')) return { status: 400, payload: { error: 'month must look like 2026-12.' } }
+
+  let upstream
+  try {
+    upstream = await fetchImpl(`${baseUrl}/api/calendar?month=${month}`, { signal: AbortSignal.timeout(8000) })
+  } catch {
+    return { status: 502, payload: { error: 'Could not reach the finance app.' } }
+  }
+  if (!upstream.ok) return { status: 502, payload: { error: `The finance app answered ${upstream.status}.` } }
+
+  try {
+    return { status: 200, payload: summarizeCalendar(await upstream.json()) }
+  } catch {
+    return { status: 502, payload: { error: 'The finance app sent something unreadable.' } }
+  }
+}

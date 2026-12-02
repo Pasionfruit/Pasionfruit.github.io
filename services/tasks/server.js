@@ -20,7 +20,7 @@ import { createServer } from 'node:http'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, resolve } from 'node:path'
 
-import { fetchFinanceSummary } from './finance.js'
+import { fetchFinanceCalendar, fetchFinanceSummary } from './finance.js'
 import { createBlock, deleteBlock, deleteBlocksForTask, readBlocks, updateBlock } from './blocks.js'
 import { createTask, deleteTask, readTasks, TaskInputError, updateTask } from './store.js'
 
@@ -160,6 +160,11 @@ export async function handle(request, response) {
 
     if (path === '/finance/summary' && request.method === 'GET') {
       const { status, payload } = await fetchFinanceSummary(FINANCE_API_URL)
+      return send(request, response, status, payload)
+    }
+
+    if (path === '/finance/calendar' && request.method === 'GET') {
+      const { status, payload } = await fetchFinanceCalendar(FINANCE_API_URL, url.searchParams.get('month') ?? '')
       return send(request, response, status, payload)
     }
 

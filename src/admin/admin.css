@@ -515,12 +515,20 @@
   background: #8e8e93;
 }
 
-.calendar-event-dot.source-todoist {
+.calendar-event-dot.source-task {
   background: #d1453b;
 }
 
-.admin-calendar-day-list li.source-todoist {
+.admin-calendar-day-list li.source-task {
   border-left-color: #d1453b;
+}
+
+.calendar-event-dot.source-finance {
+  background: #22c55e;
+}
+
+.admin-calendar-day-list li.source-finance {
+  border-left-color: #22c55e;
 }
 
 .calendar-dialog-section {

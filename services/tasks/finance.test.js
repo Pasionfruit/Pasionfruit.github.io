@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { fetchFinanceSummary, summarizeOverview } from './finance.js'
+import { fetchFinanceCalendar, fetchFinanceSummary, summarizeCalendar, summarizeOverview } from './finance.js'
 
 /** The finance app's overview, with the fields this server must NOT pass on filled in. */
 const overview = () => ({
@@ -114,5 +114,64 @@ describe('fetchFinanceSummary', () => {
   it('never puts the upstream error text, which could carry detail, in its own reply', async () => {
     const { payload } = await fetchFinanceSummary('http://x', reply({ detail: 'secret stack trace' }, false, 500))
     expect(JSON.stringify(payload)).not.toContain('secret')
+  })
+})
+
+describe('summarizeCalendar', () => {
+  const calendar = () => ({
+    month: '2026-12',
+    spent: 999,
+    biggest_spend: { date: '2026-12-01' },
+    days: [
+      { date: '2026-12-01', spent: 40.5, earned: 0, net: -40.5, count: 3, future: false, note: 'private note' },
+      { date: '2026-12-02', spent: 0, earned: 0, net: 0, count: 0, future: false, note: null },
+      { date: '2026-12-03', spent: 0, earned: 2500, net: 2500, count: 1, future: false, note: null },
+    ],
+  })
+
+  it('keeps only the days money moved, as date, spent and earned', () => {
+    expect(summarizeCalendar(calendar())).toEqual({
+      month: '2026-12',
+      days: [
+        { date: '2026-12-01', spent: 40.5, earned: 0 },
+        { date: '2026-12-03', spent: 0, earned: 2500 },
+      ],
+    })
+  })
+
+  it('leaves out notes, counts and month statistics', () => {
+    const json = JSON.stringify(summarizeCalendar(calendar()))
+    for (const secret of ['private note', 'count', 'biggest', '999', 'net']) expect(json).not.toContain(secret)
+  })
+
+  it('survives an empty reply', () => {
+    expect(summarizeCalendar(undefined)).toEqual({ month: '', days: [] })
+  })
+})
+
+describe('fetchFinanceCalendar', () => {
+  const reply = (body, ok = true, status = 200) => vi.fn(async () => ({ ok, status, json: async () => body }))
+
+  it('is a 503 unconfigured and a 400 for a month that is not YYYY-MM, calling nothing', async () => {
+    const fetchImpl = vi.fn()
+    expect(await fetchFinanceCalendar('', '2026-12', fetchImpl)).toMatchObject({ status: 503 })
+    for (const bad of ['', '2026-13', '2026-1', '../x', '2026-12&x=1']) {
+      expect(await fetchFinanceCalendar('http://x', bad, fetchImpl)).toMatchObject({ status: 400 })
+    }
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('reads only that month with a plain GET', async () => {
+    const fetchImpl = reply({ month: '2026-12', days: [] })
+    const { status } = await fetchFinanceCalendar('http://finance:8000', '2026-12', fetchImpl)
+    expect(status).toBe(200)
+    const [url, options] = fetchImpl.mock.calls[0]
+    expect(url).toBe('http://finance:8000/api/calendar?month=2026-12')
+    expect(options.method).toBeUndefined()
+  })
+
+  it('is a 502 when unreachable or the finance app errors', async () => {
+    expect((await fetchFinanceCalendar('http://x', '2026-12', vi.fn(async () => Promise.reject(new Error('down'))))).status).toBe(502)
+    expect((await fetchFinanceCalendar('http://x', '2026-12', reply({}, false, 500))).status).toBe(502)
   })
 })

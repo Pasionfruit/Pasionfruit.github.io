@@ -63,3 +63,32 @@ export function useFinance() {
     refresh,
   }
 }
+
+export type FinanceDay = { date: string; spent: number; earned: number }
+
+type MonthState = { month: string; days: FinanceDay[]; failed: boolean }
+
+/**
+ * What was spent and earned on each day of a month (`YYYY-MM`), for the Calendar. Only days
+ * money moved are returned. Empty (not an error) if the finance app cannot be reached, because
+ * the Calendar is useful without it.
+ */
+export function useFinanceMonth(month: string): FinanceDay[] {
+  const [state, setState] = useState<MonthState | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    request<{ days?: FinanceDay[] }>(`/finance/calendar?month=${month}`)
+      .then((data) => {
+        if (!cancelled) setState({ month, days: data.days ?? [], failed: false })
+      })
+      .catch(() => {
+        if (!cancelled) setState({ month, days: [], failed: true })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [month])
+
+  return state?.month === month ? state.days : []
+}

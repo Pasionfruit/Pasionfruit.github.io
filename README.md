@@ -34,9 +34,9 @@ hamburger menu. The top bar becomes an icon nav and `/` lands on Tasks.
 | Health | `/admin/health` | Verse of the day, daily wellness (collapsed by default, A–F health grade and trends), the next event countdown, then the Training card (Garmin and Apple Health/Hevy workouts, with a link to the weekly reset) and the Training Log |
 | Tasks | `/admin/tasks` | Food, Training, Chores and Work for today or tomorrow, filterable by type, with an hourly plan underneath (see below). The page an admin starts on |
 | Finance | `/admin/finance` | A very high-level money glance from the finance app on the homelab: net worth, cash, investments, debt, spending against usual, income, and what is due soon. Numbers are hidden until you tap Show numbers |
-| News | `/admin/news` | Local, City, Nation, International and Tech headlines, with a digest and Ask Ace on each article; WW + TG (time together since 11:00 PM, Nov 19 2022, sticky notes and a photo timeline) below |
+| Overview | `/admin/overview` | A very high-level recap: last night's sleep, today's workouts, the week (training sessions done of planned, tasks and chores due), and today's meals, tasks and chores. Headlines and WW + TG are folded at the bottom |
 
-`/` and `/admin` redirect an admin to Tasks. `/admin/journal` and `/admin/personal` (the removed Journal page) also land on Tasks. `/training` and `/admin/training` redirect to Health, `/admin/overview` to News, the retired Projects, Content and Boredom URLs (`/admin/projects`, `/admin/content`, `/admin/boredom`) to Health, `/tasks` to Tasks, and `/admin/ciara` to News. The
+`/` and `/admin` redirect an admin to Tasks. `/admin/journal` and `/admin/personal` (the removed Journal page) also land on Tasks. `/training` and `/admin/training` redirect to Health, `/admin/news` to Overview, the retired Projects, Content and Boredom URLs (`/admin/projects`, `/admin/content`, `/admin/boredom`) to Health, `/tasks` to Tasks, and `/admin/ciara` to Overview. The
 Work and System dashboards were removed; their old URLs land on Tasks.
 
 Tasks and Calendar are modular pages: each holds one module with no page

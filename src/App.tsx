@@ -15,7 +15,7 @@ import {
   ExternalLink,
   HeartPulse,
   Wallet,
-  Newspaper,
+  LayoutDashboard,
   ListChecks,
   Pencil,
   RotateCcw,
@@ -74,15 +74,13 @@ import {
 import { PageFrame, SummaryText } from './components/PageFrame'
 import { TasksPage } from './tasks/TasksPage'
 import { useWeather, type WeatherHook } from './weather/useWeather'
-import { AdminPage } from './admin/AdminPage'
 import { CalendarWeekCard } from './admin/CalendarWeekCard'
 import { MealPlanCard } from './admin/meals/MealPlanCard'
 import { VerseOfTheDayCard } from './admin/VerseOfTheDayCard'
 import { AceLauncher } from './admin/ace/AceLauncher'
 import { GarminWellnessCard } from './admin/GarminCards'
-import { NewsDashboard } from './admin/news/NewsDashboard'
-import { CiaraDashboard } from './admin/ciara/CiaraDashboard'
 import { FinancePage } from './finance/FinancePage'
+import { OverviewPage } from './overview/OverviewPage'
 import { WorkoutText } from './training/WorkoutText'
 import {
   describeGarminActivity,
@@ -281,20 +279,19 @@ function App() {
             <Route path="tasks" element={<AdminTasksPage googleIdToken={googleIdToken} />} />
             <Route
               path="calendar"
-              element={<AdminCalendarPage profile={profile} googleIdToken={googleIdToken} />}
+              element={<AdminCalendarPage googleIdToken={googleIdToken} />}
             />
             <Route path="training" element={<Navigate replace to="/admin/health" />} />
             <Route path="finance" element={<FinancePage />} />
             {/* The Journal page is gone. */}
             <Route path="personal" element={<Navigate replace to="/admin/tasks" />} />
             <Route path="journal" element={<Navigate replace to="/admin/tasks" />} />
-            <Route path="news" element={<AdminNewsPage googleIdToken={googleIdToken} />} />
-            {/* Overview came back as News; its Health tab lives on Projects and WW + TG on News. */}
-            <Route path="overview" element={<Navigate replace to="/admin/news" />} />
+            <Route path="overview" element={<OverviewPage idToken={googleIdToken} />} />
+            <Route path="news" element={<Navigate replace to="/admin/overview" />} />
             {['health', 'content'].map((old) => (
               <Route key={old} path={old} element={<Navigate replace to="/admin/health" />} />
             ))}
-            <Route path="ciara" element={<Navigate replace to="/admin/news" />} />
+            <Route path="ciara" element={<Navigate replace to="/admin/overview" />} />
           </Route>
 
           {/* The task manager is the Tasks tab now. */}
@@ -390,7 +387,7 @@ function AdminTasksPage({ googleIdToken }: { googleIdToken: string }) {
   )
 }
 
-function AdminCalendarPage({ profile, googleIdToken }: { profile: UserProfile; googleIdToken: string }) {
+function AdminCalendarPage({ googleIdToken }: { googleIdToken: string }) {
   const weather = useOutletContext<WeatherHook>()
   return (
     <AdminBarePage dashboard="calendar">
@@ -398,21 +395,9 @@ function AdminCalendarPage({ profile, googleIdToken }: { profile: UserProfile; g
         title="Calendar and Weather"
         idToken={googleIdToken}
         weather={weather}
-        todoistConfigured={isTodoistConfigured()}
-        canEditTasks={profile === 'admin' && getGoogleTokenEmail(googleIdToken) === TODOIST_EDITOR_EMAIL}
       />
       <MealPlanCard title="Meal plan" />
     </AdminBarePage>
-  )
-}
-
-/** The headlines: local, city, national, international and tech. */
-function AdminNewsPage({ googleIdToken }: { googleIdToken: string }) {
-  return (
-    <AdminPage meta={adminDashboardsById.news}>
-      <NewsDashboard idToken={googleIdToken} />
-      <CiaraDashboard idToken={googleIdToken} />
-    </AdminPage>
   )
 }
 
@@ -422,7 +407,7 @@ const ADMIN_NAV_ICONS: Record<AdminIconId, LucideIcon> = {
   tasks: ListChecks,
   calendar: CalendarDays,
   finance: Wallet,
-  news: Newspaper,
+  overview: LayoutDashboard,
 }
 
 function AdminNav() {
