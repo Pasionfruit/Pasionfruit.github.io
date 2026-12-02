@@ -3,11 +3,14 @@ import {
   createLocalTask,
   deleteLocalTask,
   listLocalTasks,
+  reorderLocalTasks,
   TasksServerOffline,
   updateLocalTask,
   type LocalTask,
   type TaskDraft,
 } from '../data/localTasks/client'
+import { localDayKey } from '../admin/chores/choreStatus'
+import { applyOrder } from './localOrder'
 
 function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback
@@ -78,14 +81,48 @@ export function useLocalTasks() {
   const setDone = useCallback(
     async (id: string, done: boolean) => {
       const snapshot = tasks
-      setTasks((prev) => prev.map((task) => (task.id === id ? { ...task, done } : task)))
+      // A repeating task is not finished by ticking it: the server moves it to its next day, so wait for that.
+      const repeats = Boolean(tasks.find((task) => task.id === id)?.repeat)
+      if (!repeats) setTasks((prev) => prev.map((task) => (task.id === id ? { ...task, done } : task)))
       try {
-        const saved = await updateLocalTask(id, { done })
+        const saved = await updateLocalTask(id, { done, today: localDayKey(new Date()) })
         setTasks((prev) => prev.map((task) => (task.id === id ? saved : task)))
         setError('')
       } catch (caught) {
         setTasks(snapshot)
         setError(errorMessage(caught, 'Unable to update the task'))
+      }
+    },
+    [tasks],
+  )
+
+  const reschedule = useCallback(
+    async (id: string, due: string) => {
+      const snapshot = tasks
+      setTasks((prev) => prev.map((task) => (task.id === id ? { ...task, due } : task)))
+      try {
+        const saved = await updateLocalTask(id, { due })
+        setTasks((prev) => prev.map((task) => (task.id === id ? saved : task)))
+        setError('')
+      } catch (caught) {
+        setTasks(snapshot)
+        setError(errorMessage(caught, 'Unable to reschedule the task'))
+      }
+    },
+    [tasks],
+  )
+
+  /** Puts the listed tasks in this order, within the places they hold in the list. */
+  const reorder = useCallback(
+    async (ids: string[]) => {
+      const snapshot = tasks
+      setTasks(applyOrder(tasks, ids))
+      try {
+        await reorderLocalTasks(ids)
+        setError('')
+      } catch (caught) {
+        setTasks(snapshot)
+        setError(errorMessage(caught, 'Unable to save the order'))
       }
     },
     [tasks],
@@ -106,7 +143,7 @@ export function useLocalTasks() {
     [tasks],
   )
 
-  return { tasks, isLoading, offline, error, refresh, add, setDone, remove }
+  return { tasks, isLoading, offline, error, refresh, add, setDone, reschedule, reorder, remove }
 }
 
 export type LocalTasksStore = ReturnType<typeof useLocalTasks>

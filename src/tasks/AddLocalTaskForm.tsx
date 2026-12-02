@@ -1,13 +1,18 @@
 import { useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import type { TaskSection } from '../data/localTasks/client'
+import { todayKey } from '../data/todoist/dates'
+import { parseTask } from './parseTask'
 import { SECTION_ICONS, SECTION_LABELS, SECTION_ORDER } from './sectionMeta'
 import type { LocalTasksStore } from './useLocalTasks'
 
 /**
  * The one way to add a task: a button that opens a small form with a title, a
  * due date and the type. The type starts as the filter on screen (work under
- * All); a task added while viewing tomorrow starts due tomorrow.
+ * All); a task added while viewing tomorrow starts due tomorrow. The title is read
+ * for a date ("dec 5", "tomorrow") and a repeat ("every other tuesday", "every 3
+ * days"): the date sets the due day, the repeat becomes a rule, and neither stays in
+ * the title. A date picked in the form wins over one typed.
  */
 export function AddLocalTaskForm({
   store,
@@ -22,11 +27,13 @@ export function AddLocalTaskForm({
   const [title, setTitle] = useState('')
   const [section, setSection] = useState<TaskSection>(defaultSection)
   const [due, setDue] = useState(defaultDue)
+  const [dueChosen, setDueChosen] = useState(false)
   const [isAdding, setIsAdding] = useState(false)
 
   function open() {
     setSection(defaultSection)
     setDue(defaultDue)
+    setDueChosen(false)
     setTitle('')
     setIsOpen(true)
   }
@@ -34,8 +41,15 @@ export function AddLocalTaskForm({
   async function submit() {
     const trimmed = title.trim()
     if (!trimmed || isAdding) return
+    const today = todayKey()
+    const parsed = parseTask(trimmed, today)
     setIsAdding(true)
-    const added = await store.add({ title: trimmed, section, due })
+    const added = await store.add({
+      title: parsed.title,
+      section,
+      due: dueChosen || !parsed.due ? due : parsed.due,
+      ...(parsed.repeat ? { repeat: parsed.repeat, today } : {}),
+    })
     setIsAdding(false)
     if (added) setIsOpen(false)
   }
@@ -61,7 +75,7 @@ export function AddLocalTaskForm({
       <input
         className="task-input"
         value={title}
-        placeholder="What needs doing?"
+        placeholder="What needs doing? Try “water plants every other tuesday”"
         aria-label="Task title"
         autoFocus
         onChange={(event) => setTitle(event.target.value)}
@@ -88,7 +102,10 @@ export function AddLocalTaskForm({
         type="date"
         value={due}
         aria-label="Due date"
-        onChange={(event) => setDue(event.target.value)}
+        onChange={(event) => {
+          setDue(event.target.value)
+          setDueChosen(Boolean(event.target.value))
+        }}
       />
       <button type="submit" className="task-btn is-primary" disabled={isAdding || !title.trim()}>
         Add

@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import type { DayBlock, TaskSection } from '../data/localTasks/client'
 import { formatDayLabel } from '../data/todoist/dates'
 import {
@@ -68,6 +68,7 @@ export function DayPlanner({
 }) {
   const isToday = date === today
   const [isFormOpen, setIsFormOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
   const [what, setWhat] = useState(CUSTOM)
   const [customTitle, setCustomTitle] = useState('')
   const [customSection, setCustomSection] = useState<TaskSection | ''>('')
@@ -80,6 +81,13 @@ export function DayPlanner({
     const timer = window.setInterval(() => setNow(new Date()), 60_000)
     return () => window.clearInterval(timer)
   }, [])
+
+  // What to be doing now, for when the plan is folded: today, the block covering this minute; another day, its first block.
+  const nowMinutes = now.getHours() * 60 + now.getMinutes()
+  const sorted = [...plan.blocks].sort((a, b) => toMinutes(a.start) - toMinutes(b.start))
+  const current = isToday
+    ? sorted.find((block) => toMinutes(block.start) <= nowMinutes && nowMinutes < toMinutes(block.end))
+    : sorted[0]
 
   const visible = plan.blocks.filter((block) => matchesFilter(filter, block.section))
   const range = plannerRange(plan.blocks)
@@ -138,11 +146,20 @@ export function DayPlanner({
     <section className="tasks-group planner" aria-label="Hourly plan">
       <header className="tasks-group-header">
         <h2>
-          Hourly plan <span className="tasks-subtle">{formatDayLabel(date)}</span>
+          <button
+            type="button"
+            className="planner-toggle"
+            aria-expanded={!collapsed}
+            onClick={() => setCollapsed((value) => !value)}
+          >
+            {collapsed ? <ChevronRight size={15} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}
+            Hourly plan <span className="tasks-subtle">{formatDayLabel(date)}</span>
+          </button>
         </h2>
         <button
           type="button"
           className="task-btn"
+          hidden={collapsed}
           disabled={offline}
           aria-expanded={isFormOpen}
           onClick={() => {
@@ -161,7 +178,22 @@ export function DayPlanner({
         </p>
       ) : null}
 
-      {isFormOpen ? (
+      {collapsed && !offline ? (
+        <p className="planner-summary" role="status">
+          {current ? (
+            <>
+              <strong>{isToday ? 'Now' : 'First up'}:</strong> {current.title}{' '}
+              <span className="tasks-subtle">
+                {formatTime(current.start)} – {formatTime(current.end)}
+              </span>
+            </>
+          ) : (
+            <span className="tasks-subtle">{isToday ? 'Nothing scheduled this hour.' : 'Nothing scheduled.'}</span>
+          )}
+        </p>
+      ) : null}
+
+      {!collapsed && isFormOpen ? (
         <form
           className="task-add-form planner-form"
           onSubmit={(event) => {
@@ -271,6 +303,7 @@ export function DayPlanner({
         </form>
       ) : null}
 
+      {collapsed ? null : (
       <div className="planner-grid" style={gridStyle}>
         <div className="planner-rows">
           {hours.map((hour) => (
@@ -330,6 +363,7 @@ export function DayPlanner({
           {nowTop !== null ? <div className="planner-now" style={{ top: `${nowTop}%` }} aria-hidden="true" /> : null}
         </div>
       </div>
+      )}
     </section>
   )
 }

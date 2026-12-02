@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   createBlock: vi.fn(),
   updateBlock: vi.fn(),
   deleteBlock: vi.fn(),
+  reorderLocalTasks: vi.fn(),
 }))
 const sheets = vi.hoisted(() => ({ getTrainingRecords: vi.fn(), getGarminHealth: vi.fn() }))
 const choresApi = vi.hoisted(() => ({ listChores: vi.fn(), saveChore: vi.fn(), deleteChore: vi.fn() }))
@@ -118,16 +119,18 @@ afterEach(() => {
 })
 
 describe('type filters', () => {
-  it('offers the filters in order with an icon, and under All shows only sections that have something', async () => {
+  it('offers the filters in order with an icon, and lists everything in one list with its type underneath', async () => {
     api.listLocalTasks.mockResolvedValue([task('w', { title: 'A work thing' }), task('e', { title: 'Odd job', section: 'etc' })])
     renderPage()
 
-    expect(await screen.findByRole('region', { name: 'Work' })).toBeTruthy()
-    expect(screen.getByRole('region', { name: 'ETC' })).toBeTruthy()
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Chores' })).toBeNull())
-    // Food stays because today's meal plan has a dish in it, and Training because it has a workout planned.
-    expect(screen.getByRole('region', { name: 'Food' })).toBeTruthy()
-    expect(screen.getByRole('region', { name: 'Training' })).toBeTruthy()
+    const all = await screen.findByRole('region', { name: 'All tasks' })
+    expect(await within(all).findByText('A work thing')).toBeTruthy()
+    expect(within(all).getByText('Odd job')).toBeTruthy()
+    // Each item's type is a description under it; today's meal and workout are in the same list.
+    expect(within(all).getByText('ETC')).toBeTruthy()
+    expect(within(all).getAllByText('Work').length).toBeGreaterThan(0)
+    expect(await within(all).findByText('Cook Crockpot Lasagna')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Chores' })).toBeNull()
     const pills = within(screen.getByRole('group', { name: 'Filter by type' })).getAllByRole('button')
     expect(pills.map((pill) => pill.textContent)).toEqual(['All', 'Training', 'Chores', 'Work', 'Food', 'ETC'])
     expect(pills.every((pill) => pill.querySelector('svg'))).toBe(true)
@@ -138,20 +141,20 @@ describe('type filters', () => {
     const user = userEvent.setup()
     api.listLocalTasks.mockResolvedValue([task('w', { title: 'A work thing' }), task('c', { title: 'Sweep', section: 'chores' })])
     renderPage()
-    await screen.findByRole('region', { name: 'Work' })
-    expect(screen.getByRole('region', { name: 'Chores' })).toBeTruthy()
+    await within(await screen.findByRole('region', { name: 'All tasks' })).findByText('Sweep')
 
     await user.click(screen.getByRole('group', { name: 'Filter by type' }).querySelector('[title="Work"]') as HTMLElement)
 
     expect(screen.getByRole('region', { name: 'Work' })).toBeTruthy()
-    expect(screen.queryByRole('region', { name: 'Chores' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'All tasks' })).toBeNull()
+    expect(screen.queryByText('Sweep')).toBeNull()
 
     // A chosen type shows even when it is empty.
     await user.click(screen.getByRole('group', { name: 'Filter by type' }).querySelector('[title="ETC"]') as HTMLElement)
     expect(screen.getByRole('region', { name: 'ETC' })).toBeTruthy()
 
     await user.click(screen.getByRole('button', { name: 'All' }))
-    expect(screen.getByRole('region', { name: 'Chores' })).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'All tasks' })).getByText('Sweep')).toBeTruthy()
   })
 
   it('filters the hourly plan too, hiding blocks of other types', async () => {
@@ -176,13 +179,13 @@ describe('today and tomorrow', () => {
   it("shows today's meal, then tomorrow's after switching", async () => {
     const user = userEvent.setup()
     renderPage()
-    expect(await within(await screen.findByRole('region', { name: 'Food' })).findByText('Crockpot Lasagna')).toBeTruthy()
-    expect(within(region('Food')).getByText('210 min')).toBeTruthy()
+    expect(await within(await screen.findByRole('region', { name: 'All tasks' })).findByText('Cook Crockpot Lasagna')).toBeTruthy()
+    expect(within(region('All tasks')).getByText('210 min')).toBeTruthy()
 
     await user.click(screen.getByRole('button', { name: 'Tomorrow' }))
 
-    expect(await within(region('Food')).findByText('Tomorrow Tacos')).toBeTruthy()
-    expect(within(region('Food')).queryByText('Crockpot Lasagna')).toBeNull()
+    expect(await within(region('All tasks')).findByText('Cook Tomorrow Tacos')).toBeTruthy()
+    expect(within(region('All tasks')).queryByText('Cook Crockpot Lasagna')).toBeNull()
     expect(api.getPlannedMeals).toHaveBeenCalledWith(TOMORROW)
     expect(screen.getByRole('button', { name: 'Tomorrow' }).getAttribute('aria-pressed')).toBe('true')
   })
@@ -195,16 +198,16 @@ describe('today and tomorrow', () => {
       task('tomorrow', { title: 'Tomorrow deck', due: TOMORROW }),
     ])
     renderPage()
-    const work = await screen.findByRole('region', { name: 'Work' })
+    const work = await screen.findByRole('region', { name: 'All tasks' })
     expect(await within(work).findByText('Undated report')).toBeTruthy()
     expect(within(work).getByText('Overdue invoice')).toBeTruthy()
     expect(within(work).queryByText('Tomorrow deck')).toBeNull()
 
     await user.click(screen.getByRole('button', { name: 'Tomorrow' }))
 
-    expect(within(region('Work')).getByText('Tomorrow deck')).toBeTruthy()
-    expect(within(region('Work')).queryByText('Undated report')).toBeNull()
-    expect(within(region('Work')).queryByText('Overdue invoice')).toBeNull()
+    expect(within(region('All tasks')).getByText('Tomorrow deck')).toBeTruthy()
+    expect(within(region('All tasks')).queryByText('Undated report')).toBeNull()
+    expect(within(region('All tasks')).queryByText('Overdue invoice')).toBeNull()
   })
 
   it('starts a task added on tomorrow due tomorrow, and a task added today undated', async () => {
@@ -251,7 +254,7 @@ describe('training', () => {
     ])
     renderPage()
 
-    const training = await screen.findByRole('region', { name: 'Training' })
+    const training = await screen.findByRole('region', { name: 'All tasks' })
     expect(await within(training).findByText('Strength (Hevy) · 45 min')).toBeTruthy()
     expect(within(training).getByText('Not yet')).toBeTruthy()
     expect(within(training).queryByText(/Yesterday Ride/)).toBeNull()
@@ -262,9 +265,9 @@ describe('training', () => {
     sheets.getGarminHealth.mockResolvedValue([activity('311', 'Pool Swim', '35'), activity('310', 'Strength', '45')])
     renderPage()
 
-    const training = await screen.findByRole('region', { name: 'Training' })
+    const training = await screen.findByRole('region', { name: 'All tasks' })
     expect(await within(training).findByText('Strength · 45 min')).toBeTruthy()
-    expect(within(training).getByText('Unplanned')).toBeTruthy()
+    expect(within(training).getByText('Unplanned workout')).toBeTruthy()
     expect(within(training).getByText('Pool Swim · 35 min')).toBeTruthy()
     expect(within(training).queryByText(/Morning/)).toBeNull()
   })
@@ -273,11 +276,11 @@ describe('training', () => {
     const user = userEvent.setup()
     sheets.getTrainingRecords.mockResolvedValue([planFor(TOMORROW, 'Long Run 10 mi', 'Rest day')])
     renderPage()
-    await screen.findByRole('region', { name: 'Training' })
+    await screen.findByRole('region', { name: 'All tasks' })
 
     await user.click(screen.getByRole('button', { name: 'Tomorrow' }))
 
-    const training = region('Training')
+    const training = region('All tasks')
     expect(await within(training).findByText(/Long Run 10 mi/)).toBeTruthy()
     expect(within(training).queryByText('Not yet')).toBeNull()
     expect(within(training).queryByText(/Checked off from Garmin/)).toBeNull()
@@ -291,7 +294,7 @@ describe('chores', () => {
     const user = userEvent.setup()
     choresApi.listChores.mockResolvedValue([vacuum])
     renderPage()
-    expect(await within(await screen.findByRole('region', { name: 'Chores' })).findByText('Vacuum')).toBeTruthy()
+    expect(await within(await screen.findByRole('region', { name: 'All tasks' })).findByText('Vacuum')).toBeTruthy()
 
     await user.click(screen.getByRole('button', { name: 'Mark Vacuum done' }))
 
@@ -303,11 +306,11 @@ describe('chores', () => {
     const user = userEvent.setup()
     choresApi.listChores.mockResolvedValue([vacuum])
     renderPage()
-    await within(await screen.findByRole('region', { name: 'Chores' })).findByText('Vacuum')
+    await within(await screen.findByRole('region', { name: 'All tasks' })).findByText('Vacuum')
 
     await user.click(screen.getByRole('button', { name: 'Tomorrow' }))
 
-    expect(within(region('Chores')).getByText('Vacuum')).toBeTruthy()
+    expect(within(region('All tasks')).getByText('Vacuum')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Mark Vacuum done' })).toBeNull()
   })
 })
@@ -361,7 +364,7 @@ describe('hourly plan', () => {
     api.listLocalTasks.mockResolvedValue([task('t1', { title: 'Write report' })])
     api.createBlock.mockImplementation(async (draft) => block({ id: 'created', ...draft }))
     const { user, plan } = await openForm()
-    await within(region('Work')).findByText('Write report')
+    await within(region('All tasks')).findByText('Write report')
 
     await user.selectOptions(within(plan).getByLabelText('What to schedule'), 'task:t1')
     await user.selectOptions(within(plan).getByLabelText('Block start'), '11:00')
@@ -373,7 +376,7 @@ describe('hourly plan', () => {
 
     await user.click(await within(plan).findByRole('button', { name: 'Complete Write report' }))
 
-    expect(api.updateLocalTask).toHaveBeenCalledWith('t1', { done: true })
+    expect(api.updateLocalTask).toHaveBeenCalledWith('t1', expect.objectContaining({ done: true }))
     // The block shares the task's state: it is the same item, now done.
     await waitFor(() => expect(within(plan).getByRole('button', { name: 'Reopen Write report' })).toBeTruthy())
   })
@@ -383,8 +386,8 @@ describe('hourly plan', () => {
     choresApi.listChores.mockResolvedValue([{ id: 'c1', name: 'Vacuum', category: 'kitchen', intervalDays: 7, lastDone: '' }])
     api.listBlocks.mockResolvedValue([block({ title: 'Cook Crockpot Lasagna', section: 'food', taskId: '' })])
     const { plan } = await openForm()
-    await within(region('Chores')).findByText('Vacuum')
-    await within(region('Training')).findByText(/Easy Run/)
+    await within(region('All tasks')).findByText('Vacuum')
+    await within(region('All tasks')).findByText(/Easy Run/)
 
     const picker = within(plan).getByLabelText('What to schedule')
     const options = within(picker).getAllByRole('option').map((option) => option.textContent)
@@ -429,8 +432,8 @@ describe('when the tasks server is off', () => {
 
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('The tasks server is not running')
-    expect(await within(region('Training')).findByText(/Easy Run/)).toBeTruthy()
-    expect(await within(region('Chores')).findByText('Vacuum')).toBeTruthy()
+    expect(await within(region('All tasks')).findByText(/Easy Run/)).toBeTruthy()
+    expect(await within(region('All tasks')).findByText('Vacuum')).toBeTruthy()
     expect(within(region('Hourly plan')).getByText(/tasks server is off/)).toBeTruthy()
     expect((within(region('Hourly plan')).getByRole('button', { name: 'Add block' }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: 'Add task' }) as HTMLButtonElement).disabled).toBe(true)
@@ -442,7 +445,8 @@ describe('managing chores', () => {
     const user = userEvent.setup()
     choresApi.listChores.mockResolvedValue([{ id: 'c1', name: 'Vacuum', category: 'kitchen', intervalDays: 7, lastDone: '' }])
     renderPage()
-    await within(await screen.findByRole('region', { name: 'Chores' })).findByText('Vacuum')
+    await within(await screen.findByRole('region', { name: 'All tasks' })).findByText('Vacuum')
+    await user.click(screen.getByRole('group', { name: 'Filter by type' }).querySelector('[title="Chores"]') as HTMLElement)
     expect(screen.queryByRole('button', { name: 'Add a chore' })).toBeNull()
 
     await user.click(screen.getByText('Manage recurring chores'))
@@ -454,5 +458,72 @@ describe('managing chores', () => {
 
     await waitFor(() => expect(choresApi.saveChore).toHaveBeenCalledWith(expect.objectContaining({ name: 'Water plants' })))
     await waitFor(() => expect(choresApi.listChores.mock.calls.length).toBeGreaterThan(before))
+  })
+})
+
+describe('adding with words', () => {
+  it('reads a repeat and a date out of the title and keeps them out of it', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Add task' }))
+    await user.type(screen.getByLabelText('Task title'), 'Water plants every other tuesday')
+    await user.click(within(screen.getByRole('form', { name: 'Add task' })).getByRole('button', { name: 'Add' }))
+    expect(api.createLocalTask).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: 'Water plants', repeat: { unit: 'week', every: 2, weekdays: [2] } }),
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Add task' }))
+    await user.type(screen.getByLabelText('Task title'), 'Pay rent on dec 5')
+    await user.click(within(screen.getByRole('form', { name: 'Add task' })).getByRole('button', { name: 'Add' }))
+    const call = api.createLocalTask.mock.calls.at(-1)?.[0]
+    expect(call.title).toBe('Pay rent')
+    expect(call.due).toMatch(/-12-05$/)
+  })
+})
+
+describe('late tasks and ordering', () => {
+  it('warns on a late task, shows its date at the right, and reschedules it to today', async () => {
+    const user = userEvent.setup()
+    api.listLocalTasks.mockResolvedValue([task('late', { title: 'Overdue invoice', due: '2020-01-01' })])
+    renderPage()
+    const all = await screen.findByRole('region', { name: 'All tasks' })
+    expect(await within(all).findByRole('img', { name: 'Late' })).toBeTruthy()
+
+    await user.click(within(all).getByRole('button', { name: 'Reschedule Overdue invoice to today' }))
+
+    expect(api.updateLocalTask).toHaveBeenCalledWith('late', { due: TODAY })
+  })
+
+  it('moves a task with the arrow keys and saves the order', async () => {
+    const user = userEvent.setup()
+    api.reorderLocalTasks.mockResolvedValue([])
+    api.listLocalTasks.mockResolvedValue([task('a', { title: 'First' }), task('b', { title: 'Second' })])
+    renderPage()
+    await screen.findByText('Second')
+
+    screen.getByRole('button', { name: 'Reorder Second' }).focus()
+    await user.keyboard('{ArrowUp}')
+
+    expect(api.reorderLocalTasks).toHaveBeenCalledWith(['b', 'a'])
+  })
+})
+
+describe('collapsing the hourly plan', () => {
+  it('folds to what the current hour holds, or says nothing is scheduled', async () => {
+    const user = userEvent.setup()
+    const now = new Date()
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const startHour = now.getHours()
+    api.listBlocks.mockResolvedValue(
+      startHour >= 23 ? [] : [block({ title: 'Right now', start: `${pad(startHour)}:00`, end: `${pad(startHour + 1)}:00` })],
+    )
+    renderPage()
+    const plan = await screen.findByRole('region', { name: 'Hourly plan' })
+    await within(plan).findByText('Right now')
+
+    await user.click(within(plan).getByRole('button', { name: /Hourly plan/ }))
+
+    expect(within(plan).queryByRole('button', { name: /Plan something at/ })).toBeNull()
+    expect(within(plan).getByRole('status').textContent).toMatch(startHour >= 23 ? /Nothing scheduled/ : /Now:\s*Right now/)
   })
 })

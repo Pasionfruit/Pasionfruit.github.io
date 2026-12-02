@@ -6,7 +6,7 @@ WORKDIR /app
 RUN echo '{"type":"module"}' > package.json \
  && mkdir -p /data && chown node:node /data
 
-COPY services/tasks/server.js services/tasks/store.js services/tasks/blocks.js services/tasks/finance.js services/tasks/chores.js services/tasks/food.js services/tasks/
+COPY services/tasks/server.js services/tasks/store.js services/tasks/blocks.js services/tasks/finance.js services/tasks/chores.js services/tasks/food.js services/tasks/recurrence.js services/tasks/
 
 USER node
 ENV HOST=0.0.0.0 PORT=4177 TASKS_FILE=/data/tasks.json

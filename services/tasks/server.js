@@ -29,7 +29,7 @@ import {
   fetchFinanceTransactions,
 } from './finance.js'
 import { createBlock, deleteBlock, deleteBlocksForTask, readBlocks, updateBlock } from './blocks.js'
-import { createTask, deleteTask, readTasks, TaskInputError, updateTask } from './store.js'
+import { createTask, deleteTask, readTasks, reorderTasks, TaskInputError, updateTask } from './store.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
@@ -129,6 +129,11 @@ export async function handle(request, response) {
     }
     if (path === '/tasks' && request.method === 'POST') {
       return send(request, response, 201, { task: createTask(DATA_FILE, await readBody(request)) })
+    }
+
+    if (path === '/tasks/order' && request.method === 'PUT') {
+      const body = await readBody(request)
+      return send(request, response, 200, { tasks: reorderTasks(DATA_FILE, body.ids) })
     }
 
     const match = /^\/tasks\/([\w-]+)$/.exec(path)

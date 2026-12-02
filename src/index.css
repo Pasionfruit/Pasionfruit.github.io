@@ -54,6 +54,13 @@
   --header-bg: rgb(250 248 243 / 0.92);
 
   /* Data colors (charts, health tiles), separate from the UI accent. */
+  /* Page accents: Overview and Calendar are mocha on paper, cream on charcoal. */
+  --accent-mocha: #8b6b4f;
+  --accent-finance: #7dff95;
+  --accent-cooking: #ffca83;
+  --accent-health: #87d1ff;
+  --accent-late: #ff8080;
+
   --color-teal: #14b8a6;
   --color-blue: #3b82f6;
   --color-lavender: #a855f7;
@@ -63,13 +70,14 @@
 
 :root[data-theme='dark'] {
   color: #fafaf9;
-  background: #0c0a09;
-  --bg: #0c0a09;
-  --surface: #1c1917;
-  --surface-2: #24201e;
-  --surface-muted: #24201e;
-  --border: #292524;
-  --border-strong: #44403c;
+  background: #252525;
+  --accent-mocha: #c9ad95;
+  --bg: #252525;
+  --surface: #2f2f2f;
+  --surface-2: #383838;
+  --surface-muted: #383838;
+  --border: #3d3d3d;
+  --border-strong: #565656;
   --text: #fafaf9;
   --text-strong: #fafaf9;
   --text-muted: #a8a29e;
@@ -89,7 +97,7 @@
   --shadow: none;
   --shadow-float: 0 8px 24px rgb(0 0 0 / 0.4);
   --backdrop: rgb(0 0 0 / 0.5);
-  --header-bg: rgb(12 10 9 / 0.92);
+  --header-bg: rgb(37 37 37 / 0.92);
 
   --color-teal: #5eead4;
   --color-blue: #93b4ff;

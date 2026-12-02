@@ -1,16 +1,15 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
-import { Check, Moon, RotateCcw } from 'lucide-react'
+import { Moon, RotateCcw } from 'lucide-react'
 import { useOutletContext } from 'react-router-dom'
 import { CiaraDashboard } from '../admin/ciara/CiaraDashboard'
 import { needsAttention } from '../admin/chores/choreStatus'
 import { formatDayLabel, todayKey } from '../data/todoist/dates'
 import { adminDashboardsById } from '../siteContent'
-import { workoutTitle } from '../tasks/useDayData'
 import { TenDayForecast } from '../weather/TenDayForecast'
 import type { WeatherHook } from '../weather/useWeather'
 import '../weather/weather.css'
 import { NewsCarousel } from './NewsCarousel'
-import { addDays, latestSleep, mondayOf, sessionsOf, taskCounts, weekTraining } from './recap'
+import { addDays, latestSleep, mondayOf, taskCounts, weekTraining } from './recap'
 import { useOverview } from './useOverview'
 import './overview.css'
 
@@ -41,7 +40,6 @@ export function OverviewPage({ idToken = '' }: { idToken?: string }) {
   const weather = useOutletContext<WeatherHook | undefined>()
 
   const sleep = data ? latestSleep(data.wellness) : null
-  const sessions = data ? sessionsOf(today, data.training, data.garmin) : []
   const week = data ? weekTraining(today, data.training, data.garmin) : null
   const tasks = data?.tasks ? taskCounts(data.tasks, today) : null
   const weekEnd = addDays(mondayOf(today), 6)
@@ -61,6 +59,12 @@ export function OverviewPage({ idToken = '' }: { idToken?: string }) {
           <RotateCcw size={14} aria-hidden="true" />
         </button>
       </div>
+
+      {weather ? (
+        <section className="overview-card" aria-label="Ten day forecast">
+          <TenDayForecast coords={weather.coords} place={weather.place} onLocate={weather.retry} />
+        </section>
+      ) : null}
 
       {!data ? <p className="sheets-meta">Loading overview…</p> : null}
 
@@ -83,31 +87,6 @@ export function OverviewPage({ idToken = '' }: { idToken?: string }) {
             ) : (
               <p className="tasks-empty">No sleep data from the watch yet.</p>
             )}
-          </Card>
-
-          <Card title="Fitness today">
-            {sessions.length === 0 ? (
-              <p className="tasks-empty">No workout planned today.</p>
-            ) : (
-              <ul className="overview-list">
-                {sessions.map((session) => (
-                  <li key={session.label} className={session.done ? 'is-done' : ''}>
-                    <span className={`overview-tick${session.done ? ' is-done' : ''}`} aria-hidden="true">
-                      {session.done ? <Check size={11} /> : null}
-                    </span>
-                    <span>
-                      {session.label} · {workoutTitle(session.workout) || 'Workout'}
-                      {session.done ? ' · done' : ''}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {sleep?.date === today && (sleep.steps !== null || sleep.intensityMinutes !== null) ? (
-              <p className="overview-sub">
-                {show(sleep.steps)} steps · {show(sleep.intensityMinutes)} intensity min
-              </p>
-            ) : null}
           </Card>
 
           <Card title="This week">
@@ -158,12 +137,6 @@ export function OverviewPage({ idToken = '' }: { idToken?: string }) {
             </ul>
           </Card>
         </div>
-      ) : null}
-
-      {weather ? (
-        <section className="overview-card" aria-label="Ten day forecast">
-          <TenDayForecast coords={weather.coords} place={weather.place} onLocate={weather.retry} />
-        </section>
       ) : null}
 
       <NewsCarousel idToken={idToken} />

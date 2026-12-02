@@ -1,12 +1,13 @@
-import { formatDayLabel } from '../../data/todoist/dates'
 import type { TaskSection } from '../../data/localTasks/client'
-import { doneTasksFor, openTasksFor, sortOpenTasks } from '../taskDay'
+import { DoneTaskRow, LocalTaskRow } from '../LocalTaskRow'
+import { SortableList } from '../SortableList'
+import { doneTasksFor, openTasksFor } from '../taskDay'
 import type { LocalTasksStore } from '../useLocalTasks'
 
 /**
- * One section's own tasks from the local server, for the day on screen, Finished tasks fold away under a count so the list shows
- * what is left. A new task on another day starts due that day. The parent keys
- * this by day, so the form starts fresh when the day changes.
+ * One section's own tasks from the local server, for the day on screen, in the order
+ * the user has put them (drag a row's grip to move it). Finished tasks fold away under
+ * a count so the list shows what is left. The parent keys this by day.
  */
 export function LocalTaskList({
   section,
@@ -20,7 +21,7 @@ export function LocalTaskList({
   today: string
 }) {
   const isToday = date === today
-  const open = sortOpenTasks(openTasksFor(store.tasks, section, date, today))
+  const open = openTasksFor(store.tasks, section, date, today)
   const done = doneTasksFor(store.tasks, section, date, today)
 
   return (
@@ -29,39 +30,9 @@ export function LocalTaskList({
         <p className="tasks-empty">{isToday ? 'Nothing here yet.' : 'Nothing due this day.'}</p>
       ) : null}
 
-      <ul className="task-list">
-        {open.map((task) => (
-          <li key={task.id} className="task-item" data-depth="0">
-            <div className="task-row">
-              <button
-                type="button"
-                className="task-check"
-                data-priority="4"
-                aria-label={`Complete ${task.title}`}
-                onClick={() => void store.setDone(task.id, true)}
-              />
-              <div className="task-body">
-                <p className="task-title">{task.title}</p>
-                {task.due ? (
-                  <p className="task-meta">
-                    <span className={`task-chip task-date${task.due < today ? ' is-overdue' : ''}`}>
-                      {formatDayLabel(task.due)}
-                    </span>
-                  </p>
-                ) : null}
-              </div>
-              <button
-                type="button"
-                className="task-btn"
-                aria-label={`Delete ${task.title}`}
-                onClick={() => void store.remove(task.id)}
-              >
-                Delete
-              </button>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <SortableList items={open} label={(task) => task.title} onReorder={(ids) => void store.reorder(ids)}>
+        {(task, grip) => <LocalTaskRow task={task} today={today} store={store} showCategory={false} grip={grip} />}
+      </SortableList>
 
       {done.length > 0 ? (
         <details className="task-done-fold">
@@ -69,18 +40,7 @@ export function LocalTaskList({
           <ul className="task-list">
             {done.map((task) => (
               <li key={task.id} className="task-item" data-depth="0">
-                <div className="task-row is-done">
-                  <button
-                    type="button"
-                    className="task-check is-done"
-                    data-priority="4"
-                    aria-label={`Reopen ${task.title}`}
-                    onClick={() => void store.setDone(task.id, false)}
-                  />
-                  <div className="task-body">
-                    <p className="task-title">{task.title}</p>
-                  </div>
-                </div>
+                <DoneTaskRow task={task} store={store} showCategory={false} />
               </li>
             ))}
           </ul>

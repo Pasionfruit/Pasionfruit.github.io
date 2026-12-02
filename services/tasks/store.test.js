@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { createTask, deleteTask, readTasks, TaskInputError, updateTask } from './store.js'
+import { createTask, deleteTask, readTasks, reorderTasks, TaskInputError, updateTask } from './store.js'
 
 let dir
 let file
@@ -81,5 +81,32 @@ describe('task store', () => {
     expect(() => readTasks(file)).toThrow(/not valid JSON/)
     // A write must not paper over the damage either.
     expect(() => createTask(file, { title: 'New', section: 'work' })).toThrow(/not valid JSON/)
+  })
+})
+
+describe('repeating and ordering', () => {
+  it('keeps a repeating task open and moves it to its next date when ticked', () => {
+    const task = createTask(file, { title: 'Water plants', section: 'chores', due: '2026-12-02', repeat: { unit: 'week', every: 1, weekdays: [3] } })
+    const next = updateTask(file, task.id, { done: true, today: '2026-12-02' })
+    expect(next).toMatchObject({ done: false, doneAt: '', due: '2026-12-09' })
+  })
+
+  it('starts a repeating task with no date on the first day the rule gives', () => {
+    const task = createTask(file, { title: 'Trash', section: 'chores', repeat: { unit: 'week', every: 1, weekdays: [1] }, today: '2026-12-02' })
+    expect(task.due).toBe('2026-12-07')
+  })
+
+  it('rejects a repeat it cannot read', () => {
+    expect(() => createTask(file, { title: 'x', section: 'etc', repeat: { unit: 'fortnight', every: 1 } })).toThrow(TaskInputError)
+    expect(() => createTask(file, { title: 'x', section: 'etc', repeat: { unit: 'day', every: 0 } })).toThrow(TaskInputError)
+  })
+
+  it('reorders the named tasks within the slots they hold', () => {
+    const a = createTask(file, { title: 'a', section: 'etc' })
+    const b = createTask(file, { title: 'b', section: 'work' })
+    const c = createTask(file, { title: 'c', section: 'etc' })
+    reorderTasks(file, [c.id, a.id])
+    expect(readTasks(file).map((task) => task.title)).toEqual(['c', 'b', 'a'])
+    expect(b.title).toBe('b')
   })
 })

@@ -7,8 +7,9 @@ import { ChoresSection } from './sections/ChoresSection'
 import { WorkSection } from './sections/WorkSection'
 import { EtcSection } from './sections/EtcSection'
 import { AddLocalTaskForm } from './AddLocalTaskForm'
+import { AllTasksList } from './AllTasksList'
 import { FILTERS, SECTION_ICONS, SECTION_LABELS, SECTION_ORDER } from './sectionMeta'
-import { doneTasksFor, openTasksFor, type TypeFilter } from './taskDay'
+import { openTasksFor, type TypeFilter } from './taskDay'
 import { useDayBlocks } from './useDayBlocks'
 import { useChores, useMeals, useTraining, workoutTitle } from './useDayData'
 import { useLocalTasks } from './useLocalTasks'
@@ -22,7 +23,7 @@ type Day = 'today' | 'tomorrow'
 function Section({ section, count, children }: { section: TaskSection; count: number; children: ReactNode }) {
   const Icon = SECTION_ICONS[section]
   return (
-    <section className="tasks-group" aria-label={SECTION_LABELS[section]}>
+    <section className="tasks-group" data-section={section} aria-label={SECTION_LABELS[section]}>
       <header className="tasks-group-header">
         <h2>
           <Icon size={16} aria-hidden="true" />
@@ -101,21 +102,7 @@ export function TasksPage() {
     void store.refresh()
   }
 
-  // A chosen type always shows. Under All, a type with nothing in it stays out of the way.
-  const busy: Record<TaskSection, boolean> = {
-    food: food.isLoading || Boolean(online && food.error),
-    training: training.isLoading || Boolean(training.error) || training.unplanned.length > 0,
-    chores: chores.isLoading || Boolean(chores.error),
-    work: false,
-    etc: false,
-  }
-  const shown = (section: TaskSection) =>
-    filter === section ||
-    (filter === 'all' &&
-      (counts[section] > 0 ||
-        busy[section] ||
-        doneTasksFor(store.tasks, section, date, today).length > 0))
-  const nothingShown = filter === 'all' && !SECTION_ORDER.some(shown) && !store.isLoading
+  const shown = (section: TaskSection) => filter === section
 
   return (
     <div className="tasks-page tasks-embedded">
@@ -177,9 +164,20 @@ export function TasksPage() {
         </p>
       ) : null}
 
-      <div className={`tasks-view${filter === 'all' ? ' is-flat' : ''}`}>
-        {nothingShown ? (
-          <p className="tasks-empty">{day === 'today' ? 'Nothing planned for today.' : 'Nothing planned for tomorrow.'}</p>
+      <div className="tasks-view">
+        {filter === 'all' ? (
+          <AllTasksList
+            store={store}
+            date={date}
+            today={today}
+            day={day}
+            food={food}
+            training={training}
+            chores={chores}
+            dueChores={dueChores}
+            online={online}
+            onMarkChoreDone={(chore) => void chores.markDone(chore)}
+          />
         ) : null}
         {shown('food') ? (
           <Section section="food" count={counts.food}>

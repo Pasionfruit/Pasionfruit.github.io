@@ -15,7 +15,7 @@ export const adminDashboards: AdminDashboardMeta[] = [
     path: '/admin/calendar',
     icon: 'calendar',
     summary: 'The month and week ahead, with the weather',
-    accent: '#3b82f6',
+    accent: 'var(--accent-mocha)',
     eyebrow: 'Schedule',
   },
   {
@@ -24,7 +24,7 @@ export const adminDashboards: AdminDashboardMeta[] = [
     path: '/admin/health',
     icon: 'health',
     summary: 'Verse of the day, daily wellness, the next event, and training',
-    accent: '#00cccc',
+    accent: '#87d1ff',
     eyebrow: 'Wellness',
   },
   {
@@ -42,7 +42,7 @@ export const adminDashboards: AdminDashboardMeta[] = [
     path: '/admin/finance',
     icon: 'finance',
     summary: 'Net worth, spending this month, and what is due soon',
-    accent: '#22c55e',
+    accent: '#7dff95',
     eyebrow: 'Money',
   },
   {
@@ -51,7 +51,7 @@ export const adminDashboards: AdminDashboardMeta[] = [
     path: '/admin/overview',
     icon: 'overview',
     summary: 'Sleep, fitness and the week at a glance, with the headlines folded below',
-    accent: '#14b8a6',
+    accent: 'var(--accent-mocha)',
     eyebrow: 'Recap',
   },
 ]

@@ -138,7 +138,7 @@ describe('CalendarWeekCard', () => {
     )
 
     await user.click(screen.getByRole('button', { name: 'Complete Standup notes' }))
-    await waitFor(() => expect(local.updateLocalTask).toHaveBeenCalledWith('today-1', { done: true }))
+    await waitFor(() => expect(local.updateLocalTask).toHaveBeenCalledWith('today-1', expect.objectContaining({ done: true })))
   })
 
   it('puts a recurring chore on the day it falls due, and ticks it off on today', async () => {

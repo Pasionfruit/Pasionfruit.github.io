@@ -11,6 +11,8 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
+import { firstDue, nextDueAfter, UNITS } from './recurrence.js'
+
 export const SECTIONS = ['food', 'training', 'chores', 'work', 'etc']
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -58,12 +60,37 @@ function cleanDue(value) {
   return due
 }
 
+/** A repeat rule, or null for none. */
+function cleanRepeat(value) {
+  if (value === null || value === undefined || value === '') return null
+  const every = Number(value.every)
+  if (!UNITS.includes(value.unit) || !Number.isInteger(every) || every < 1 || every > 365) {
+    throw new TaskInputError('repeat needs a unit (day, week, month, year) and an every of 1 to 365.')
+  }
+  const rule = { unit: value.unit, every }
+  if (value.weekdays !== undefined) {
+    const days = value.weekdays
+    if (value.unit !== 'week' || !Array.isArray(days) || days.some((day) => !Number.isInteger(day) || day < 0 || day > 6)) {
+      throw new TaskInputError('weekdays are 0 (Sunday) to 6 and only go with a weekly repeat.')
+    }
+    rule.weekdays = [...new Set(days)].sort((a, b) => a - b)
+  }
+  return rule
+}
+
 export function createTask(file, input, now = new Date()) {
+  const repeat = input.repeat ? cleanRepeat(input.repeat) : null
+  let due = cleanDue(input.due)
+  if (repeat && !due) {
+    const today = DATE_RE.test(input.today ?? '') ? input.today : now.toISOString().slice(0, 10)
+    due = firstDue(today, repeat)
+  }
   const task = {
     id: randomUUID(),
     title: cleanTitle(input.title),
     section: cleanSection(input.section),
-    due: cleanDue(input.due),
+    due,
+    ...(repeat ? { repeat } : {}),
     done: false,
     doneAt: '',
     createdAt: now.toISOString(),
@@ -82,9 +109,22 @@ export function updateTask(file, id, patch, now = new Date()) {
   if ('title' in patch) next.title = cleanTitle(patch.title)
   if ('section' in patch) next.section = cleanSection(patch.section)
   if ('due' in patch) next.due = cleanDue(patch.due)
+  if ('repeat' in patch) {
+    next.repeat = cleanRepeat(patch.repeat)
+    if (!next.repeat) delete next.repeat
+  }
   if ('done' in patch) {
-    next.done = Boolean(patch.done)
-    next.doneAt = next.done ? now.toISOString() : ''
+    if (patch.done && next.repeat) {
+      // A repeating task is never finished: ticking it moves it to its next date and keeps it open.
+      const today = DATE_RE.test(patch.today ?? '') ? patch.today : now.toISOString().slice(0, 10)
+      const from = next.due || today
+      next.due = nextDueAfter(from, next.repeat, from > today ? from : today)
+      next.done = false
+      next.doneAt = ''
+    } else {
+      next.done = Boolean(patch.done)
+      next.doneAt = next.done ? now.toISOString() : ''
+    }
   }
 
   tasks[index] = next
@@ -98,4 +138,22 @@ export function deleteTask(file, id) {
   if (kept.length === tasks.length) return false
   writeList(file, kept)
   return true
+}
+
+/**
+ * Puts the listed tasks in the given order. The tasks keep the slots in the file they
+ * already hold between them, so tasks not named (another day's, a section's) do not move.
+ */
+export function reorderTasks(file, ids) {
+  if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string')) throw new TaskInputError('ids must be a list of task ids.')
+  const tasks = readList(file)
+  const byId = new Map(tasks.map((task) => [task.id, task]))
+  const named = [...new Set(ids)].filter((id) => byId.has(id))
+  const slots = tasks.map((task, index) => (named.includes(task.id) ? index : -1)).filter((index) => index !== -1)
+  const next = [...tasks]
+  named.forEach((id, position) => {
+    next[slots[position]] = byId.get(id)
+  })
+  writeList(file, next)
+  return next
 }

@@ -10,18 +10,23 @@ const BASE_URL =
 export const TASK_SECTIONS = ['food', 'training', 'chores', 'work', 'etc'] as const
 export type TaskSection = (typeof TASK_SECTIONS)[number]
 
+/** A repeat rule; weekdays are 0 (Sunday) to 6 and only go with a weekly rule. */
+export type TaskRepeat = { unit: 'day' | 'week' | 'month' | 'year'; every: number; weekdays?: number[] }
+
 export type LocalTask = {
   id: string
   title: string
   section: TaskSection
   /** YYYY-MM-DD, or '' for none. */
   due: string
+  /** Present on a repeating task: ticking it moves `due` on instead of finishing it. */
+  repeat?: TaskRepeat
   done: boolean
   doneAt: string
   createdAt: string
 }
 
-export type TaskDraft = { title: string; section: TaskSection; due?: string }
+export type TaskDraft = { title: string; section: TaskSection; due?: string; repeat?: TaskRepeat; today?: string }
 
 export type PlannedMeal = {
   id: string | null
@@ -67,13 +72,19 @@ export async function createLocalTask(draft: TaskDraft): Promise<LocalTask> {
 
 export async function updateLocalTask(
   id: string,
-  patch: Partial<Pick<LocalTask, 'title' | 'section' | 'due' | 'done'>>,
+  patch: Partial<Pick<LocalTask, 'title' | 'section' | 'due' | 'done'>> & { today?: string },
 ): Promise<LocalTask> {
   const data = await request<{ task: LocalTask }>(`/tasks/${id}`, {
     method: 'PATCH',
     body: JSON.stringify(patch),
   })
   return data.task
+}
+
+/** Saves the order of the listed tasks (the tasks keep the slots they hold between them). */
+export async function reorderLocalTasks(ids: string[]): Promise<LocalTask[]> {
+  const data = await request<{ tasks: LocalTask[] }>('/tasks/order', { method: 'PUT', body: JSON.stringify({ ids }) })
+  return data.tasks
 }
 
 export async function deleteLocalTask(id: string): Promise<void> {

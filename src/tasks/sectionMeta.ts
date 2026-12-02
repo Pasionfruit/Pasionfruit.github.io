@@ -1,4 +1,4 @@
-import { Briefcase, Brush, Dumbbell, LayoutGrid, Shapes, Utensils, type LucideIcon } from 'lucide-react'
+import { Briefcase, Dumbbell, LayoutGrid, Shapes, SprayCan, Utensils, type LucideIcon } from 'lucide-react'
 import type { TaskSection } from '../data/localTasks/client'
 import type { TypeFilter } from './taskDay'
 
@@ -13,7 +13,7 @@ export const SECTION_LABELS: Record<TaskSection, string> = {
 export const SECTION_ICONS: Record<TaskSection, LucideIcon> = {
   food: Utensils,
   training: Dumbbell,
-  chores: Brush,
+  chores: SprayCan,
   work: Briefcase,
   etc: Shapes,
 }

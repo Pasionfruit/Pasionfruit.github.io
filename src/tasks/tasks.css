@@ -1414,3 +1414,67 @@ span.task-check::before {
 .tasks-manage[open] > summary {
   margin-bottom: 0.5rem;
 }
+
+/* Accents: cooking amber and health blue on their sections; late work in soft red. */
+.tasks-group[data-section='food'] { --section-accent: var(--accent-cooking); }
+.tasks-group[data-section='training'] { --section-accent: var(--accent-health); }
+.tasks-group-header h2 svg { color: var(--section-accent, currentColor); }
+.tasks-group[data-section] .task-check { border-color: color-mix(in srgb, var(--section-accent, var(--border-strong)) 80%, transparent); }
+.planner-block[data-section='food'] { --block-color: var(--accent-cooking); }
+.planner-block[data-section='training'] { --block-color: var(--accent-health); }
+
+.task-date.is-overdue {
+  color: var(--accent-late);
+  background: color-mix(in srgb, var(--accent-late) 16%, transparent);
+}
+.task-late-icon {
+  color: var(--accent-late);
+  margin-right: 0.35rem;
+  vertical-align: -2px;
+}
+.task-reschedule {
+  display: inline-flex;
+  gap: 0.3rem;
+  align-self: center;
+  flex-shrink: 0;
+}
+.task-late-btn,
+.task-late-date {
+  padding: 0.25rem 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--accent-late) 55%, transparent);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.task-late-btn:hover { background: color-mix(in srgb, var(--accent-late) 16%, transparent); }
+
+/* The hourly plan folds to one line: what the hour holds. */
+.planner-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.planner-summary { margin: 0.3rem 0 0; font-size: 0.9rem; }
+
+/* The type filters share a line with Today / Tomorrow; they scroll sideways before they wrap. */
+.tasks-toolbar { flex-wrap: nowrap; }
+.tasks-toolbar .tasks-filters { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.tasks-toolbar .tasks-filters::-webkit-scrollbar { display: none; }
+.tasks-toolbar .tasks-filter { flex: none; }
+.tasks-toolbar .tasks-day-toggle { flex: none; flex-wrap: nowrap; }
+@media (max-width: 560px) {
+  .tasks-toolbar { flex-wrap: nowrap; }
+  .tasks-toolbar .tasks-day-toggle { order: 2; margin-left: 0; }
+  .tasks-toolbar .tasks-filters { order: 1; flex: 1 1 auto; }
+  /* Icons alone for the types on a phone, so all six fit beside the day buttons. */
+  .tasks-toolbar .tasks-filters .tasks-filter span { display: none; }
+}

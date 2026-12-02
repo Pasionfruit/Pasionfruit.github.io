@@ -21,6 +21,20 @@ export function openTasksFor(tasks: LocalTask[], section: TaskSection, date: str
   })
 }
 
+/** The open tasks of every section for the day, in the order the list holds them. */
+export function openTasksForAll(tasks: LocalTask[], date: string, today: string) {
+  return tasks.filter((task) => !task.done && (date === today ? !task.due || task.due <= today : task.due === date))
+}
+
+/** Finished tasks of every section worth showing on the day. */
+export function doneTasksForAll(tasks: LocalTask[], date: string, today: string) {
+  return tasks.filter((task) => {
+    if (!task.done) return false
+    if (date !== today) return task.due === date
+    return Boolean(task.doneAt) && localDayKey(new Date(task.doneAt)) === today
+  })
+}
+
 /**
  * Finished tasks worth showing on the day: today, what was ticked off today;
  * any other day, what was due then.

@@ -585,7 +585,7 @@ describe('admin routing', () => {
   it('renders the Overview with its recap cards, and sends /admin/news there', async () => {
     renderAt('/admin/overview', ADMIN_EMAIL)
     expect(pageTitle()).toBe('Overview')
-    for (const name of ['Sleep', 'Fitness today', 'This week', 'Today']) {
+    for (const name of ['Sleep', 'This week', 'Today']) {
       expect(await screen.findByRole('region', { name })).toBeTruthy()
     }
     cleanup()
