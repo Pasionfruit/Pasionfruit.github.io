@@ -1,30 +1,35 @@
 import { useState } from 'react'
-import { formatDayLabel, todayKey } from '../../data/todoist/dates'
+import { formatDayLabel } from '../../data/todoist/dates'
 import type { TaskSection } from '../../data/localTasks/client'
+import { doneTasksFor, openTasksFor, sortOpenTasks } from '../taskDay'
 import type { LocalTasksStore } from '../useLocalTasks'
-import { sortOpenTasks } from './sortOpenTasks'
 
 /**
- * One section's own tasks from the local server, with a one-line add form.
- * Finished tasks fold away under a count so the list shows what is left.
+ * One section's own tasks from the local server, for the day on screen, with a
+ * one-line add form. Finished tasks fold away under a count so the list shows
+ * what is left. A new task on another day starts due that day. The parent keys
+ * this by day, so the form starts fresh when the day changes.
  */
 export function LocalTaskList({
   section,
   store,
+  date,
+  today,
   placeholder = 'Add a task',
 }: {
   section: TaskSection
   store: LocalTasksStore
+  date: string
+  today: string
   placeholder?: string
 }) {
+  const isToday = date === today
   const [title, setTitle] = useState('')
-  const [due, setDue] = useState('')
+  const [due, setDue] = useState(isToday ? '' : date)
   const [isAdding, setIsAdding] = useState(false)
 
-  const today = todayKey()
-  const mine = store.tasks.filter((task) => task.section === section)
-  const open = sortOpenTasks(mine.filter((task) => !task.done))
-  const done = mine.filter((task) => task.done)
+  const open = sortOpenTasks(openTasksFor(store.tasks, section, date, today))
+  const done = doneTasksFor(store.tasks, section, date, today)
 
   async function handleAdd() {
     const trimmed = title.trim()
@@ -32,16 +37,13 @@ export function LocalTaskList({
     setIsAdding(true)
     const added = await store.add({ title: trimmed, section, due })
     setIsAdding(false)
-    if (added) {
-      setTitle('')
-      setDue('')
-    }
+    if (added) setTitle('')
   }
 
   return (
     <>
-      {store.offline ? null : open.length === 0 && !store.isLoading ? (
-        <p className="tasks-empty">Nothing here yet.</p>
+      {!store.offline && !store.isLoading && open.length === 0 ? (
+        <p className="tasks-empty">{isToday ? 'Nothing here yet.' : 'Nothing due this day.'}</p>
       ) : null}
 
       <ul className="task-list">

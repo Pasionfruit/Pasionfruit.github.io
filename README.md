@@ -31,18 +31,17 @@ hamburger menu. The top bar becomes an icon nav and `/` lands on Tasks.
 | Nav item | Route | Contents |
 | --- | --- | --- |
 | Calendar | `/admin/calendar` | The month and week ahead, with the weather. Opens on today with its events, meals and tasks showing; the day's tasks have the same add, edit, complete and delete controls as Upcoming on the task manager |
-| Projects | `/admin/projects` | Verse of the day, daily wellness (collapsed by default, A–F health grade and trends), then **Projects**: the 90-day Progress tracker starting 2026-11-16 (Today check-in, with extras folded away, private Skin photo timeline (front, left and right face shots, plus the back) shot through a live camera with the same outline every time so the photos line up, where a local vision model on the Ace host circles acne and scars for you to verify, with side-by-side comparison, Training from Garmin/Apple data with RPE and pace-at-heart-rate, Content pipeline, and Insights with 30/60/90-day averages and cautious correlations; data in the db Worker's `progress_*` tables, apply `workers/db/progress.sql`), and a decision maker (your own options on a slot-machine reel, kept on the device) |
-| Tasks | `/admin/tasks` | Tasks of the Day from Todoist, linking the full manager. The page an admin starts on |
-| Training | `/admin/training` | Training of the Day on top, then the next event countdown, Garmin and Apple Health workouts, and the training log |
+| Health | `/admin/health` | Verse of the day, daily wellness (collapsed by default, A–F health grade and trends), then **Progress**: the 90-day Progress tracker starting 2026-11-16 (Today check-in, with extras folded away, private Skin photo timeline (front, left and right face shots, plus the back) shot through a live camera with the same outline every time so the photos line up, where a local vision model on the Ace host circles acne and scars for you to verify, with side-by-side comparison, Training from Garmin/Apple data with RPE and pace-at-heart-rate, Content pipeline, and Insights with 30/60/90-day averages and cautious correlations; data in the db Worker's `progress_*` tables, apply `workers/db/progress.sql`), and a decision maker (your own options on a slot-machine reel, kept on the device) |
+| Tasks | `/admin/tasks` | Food, Training, Chores and Work for today or tomorrow, filterable by type, with an hourly plan underneath (see below). The page an admin starts on |
+| Training | `/admin/training` | The next event countdown on top, then Garmin and Apple Health (Hevy) workouts, and the training log. The Training card links the weekly reset |
 | News | `/admin/news` | Local, City, Nation, International and Tech headlines, with a digest and Ask Ace on each article; WW + TG (time together since 11:00 PM, Nov 19 2022, sticky notes and a photo timeline) below |
 
-`/` and `/admin` redirect an admin to Tasks. `/admin/journal` and `/admin/personal` (the removed Journal page) also land on Tasks. `/training` redirects to Training, `/admin/overview` to News, the retired Health, Content and Boredom URLs (`/admin/health`, `/admin/content`, `/admin/boredom`) to Projects, and `/admin/ciara` to News. The
+`/` and `/admin` redirect an admin to Tasks. `/admin/journal` and `/admin/personal` (the removed Journal page) also land on Tasks. `/training` redirects to Training, `/admin/overview` to News, the retired Projects, Content and Boredom URLs (`/admin/projects`, `/admin/content`, `/admin/boredom`) to Health, `/tasks` to Tasks, and `/admin/ciara` to News. The
 Finance, Work and System dashboards were removed; their old URLs land on Tasks.
 
 Tasks and Calendar are modular pages: each holds one module with no page
-title and no card frame (`AdminBarePage`). The full Todoist manager
-(`/tasks`) is linked from the Tasks page and `/weekly-reset` from Training of
-the Day on the Training page.
+title and no card frame (`AdminBarePage`). `/weekly-reset` is linked from the
+Training card on the Training page.
 
 `/weekly-reset` edits the workouts for today and the six days after it.
 **Paste plan**, beside the edit pencil, opens the editor and accepts Markdown
@@ -61,7 +60,7 @@ back link, and no intro paragraph, since the icon bar is always on screen. Below
 
 The Home "Month View" is a compact month grid (day cells, dots for events, tap
 for a dialog listing the day) so it fits a phone without horizontal scrolling.
-Today is highlighted in the same `#00cccc` accent as the Tasks of the Day tab
+Today is highlighted in the same `#00cccc` accent as the Tasks tab
 selector.
 
 ### Ace
@@ -395,12 +394,25 @@ configures a proxy in `vite.config.ts` rather than being read in the browser.
 
 ## Tasks page and its local server
 
-`/tasks` has four sections. **Food** shows today's meals from the POV Cooking
-meal plan; **Training** shows today's workouts from the Training tab, checked
-off by Garmin; **Chores** shows the recurring chores that are due; **Work** is
-tasks only. Food, Training and Chores also take one-off tasks of their own.
+The Tasks tab has four sections, **Food**, **Training**, **Chores** and **Work**,
+for today or tomorrow. Pills with an icon filter it to one type (All, Training,
+Chores, Work, Food); the filter also narrows the hourly plan.
 
-Those one-off tasks are not in Todoist. They live in `services/tasks/data/tasks.json`
+- **Food** shows the day's meals from the POV Cooking meal plan.
+- **Training** shows the day's workouts from the Training tab, checked off by
+  whatever was recorded: Garmin, and Hevy through Apple Health. Tomorrow is the plan alone.
+- **Chores** shows the recurring chores that are due (tomorrow is a look ahead; ticking
+  stamps today).
+- **Work** is tasks only. Food, Training and Chores also take one-off tasks of their own.
+- Today shows tasks due today, overdue, or undated; Tomorrow shows what is due tomorrow.
+
+**Hourly plan.** Under the sections, a timeline (6 AM to 10 PM, wider if a block needs it).
+Click an hour or **Add block** to set a block: pick something the day already holds (a task,
+a meal, a workout, a due chore) or type your own, then a start (15-minute steps) and a
+length. A block that schedules a task shares its done state, so ticking either ticks both.
+Blocks cannot overlap; the server says which one is in the way. Deleting a task removes its blocks.
+
+Those one-off tasks and the hourly plan are not in Todoist. They live in `services/tasks/data/`
 on the desktop, served by a small dependency-free Node server:
 
 ```bash
@@ -418,7 +430,8 @@ npm run tasks:server                                 # http://127.0.0.1:4177
   behind the `ts-tasks` Tailscale sidecar at `https://tasks.<tailnet>.ts.net`; set that as the repo
   variable `VITE_TASKS_API_URL` for the deployed site. Without it the site calls
   `http://127.0.0.1:4177`, which is `npm run tasks:server` on the same PC (a phone cannot reach that).
-- If the server is off the page says so; Training and Chores still load.
+- Tasks and blocks are two JSON files (`tasks.json`, `blocks.json`) in the data volume.
+- If the server is off the page says so; Training and Chores still load, the plan is disabled.
 - The home dashboard cards and the calendar still read Todoist.
 
 ## Journal

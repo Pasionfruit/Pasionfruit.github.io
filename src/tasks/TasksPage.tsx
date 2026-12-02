@@ -1,21 +1,31 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { RotateCcw } from 'lucide-react'
-import { Link } from 'react-router-dom'
-import { useLocalTasks } from './useLocalTasks'
+import { DayPlanner, type PlanSuggestion } from './DayPlanner'
 import { FoodSection } from './sections/FoodSection'
 import { TrainingSection } from './sections/TrainingSection'
 import { ChoresSection } from './sections/ChoresSection'
 import { WorkSection } from './sections/WorkSection'
-import { formatDayLabel, todayKey } from '../data/todoist/dates'
+import { FILTERS, SECTION_ICONS, SECTION_LABELS } from './sectionMeta'
+import { matchesFilter, openTasksFor, type TypeFilter } from './taskDay'
+import { useDayBlocks } from './useDayBlocks'
+import { useChores, useMeals, useTraining, workoutTitle } from './useDayData'
+import { useLocalTasks } from './useLocalTasks'
+import { needsAttention } from '../admin/chores/choreStatus'
+import { formatDayLabel, todayKey, tomorrowKey } from '../data/todoist/dates'
+import type { TaskSection } from '../data/localTasks/client'
 import './tasks.css'
 
-function Section({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
+type Day = 'today' | 'tomorrow'
+
+function Section({ section, count, children }: { section: TaskSection; count: number; children: ReactNode }) {
+  const Icon = SECTION_ICONS[section]
   return (
-    <section className="tasks-group" aria-label={title}>
+    <section className="tasks-group" aria-label={SECTION_LABELS[section]}>
       <header className="tasks-group-header">
         <h2>
-          {title}
-          {count ? <span className="tasks-count">{count}</span> : null}
+          <Icon size={16} aria-hidden="true" />
+          {SECTION_LABELS[section]}
+          {count > 0 ? <span className="tasks-count">{count}</span> : null}
         </h2>
       </header>
       {children}
@@ -24,31 +34,110 @@ function Section({ title, count, children }: { title: string; count?: number; ch
 }
 
 /**
- * Today, in four sections. Food comes from the POV Cooking meal plan, Training
- * from the Training tab's plan and Garmin, Chores from the recurring-chore
- * list; each also holds one-off tasks of its own, and Work is only those.
- * The one-off tasks live in a file on the desktop, served by services/tasks.
+ * The day in four sections (Food, Training, Chores, Work), filterable by type,
+ * for today or tomorrow, with an hourly plan underneath. Food comes from the
+ * POV Cooking meal plan, Training from the Training tab's plan plus what was
+ * recorded (Garmin, Hevy), Chores from the recurring-chore list; each also
+ * holds one-off tasks of its own, and Work is only those. Those tasks and the
+ * hourly blocks live in files on the homelab, served by services/tasks.
  */
 export function TasksPage({ idToken = '' }: { idToken?: string }) {
   // idToken is only for Chores, which still come from the db Worker; the tasks server needs no login.
   const store = useLocalTasks()
-  const openIn = (section: string) => store.tasks.filter((task) => task.section === section && !task.done).length
+  const [filter, setFilter] = useState<TypeFilter>('all')
+  const [day, setDay] = useState<Day>('today')
+  const [refreshKey, setRefreshKey] = useState(0)
+
+  const today = todayKey()
+  const date = day === 'today' ? today : tomorrowKey()
+  const online = !store.offline
+
+  const food = useMeals(date, online, refreshKey)
+  const training = useTraining(date, refreshKey)
+  const chores = useChores(idToken, refreshKey)
+  const plan = useDayBlocks(date, online, refreshKey)
+
+  const dueChores = useMemo(
+    () => chores.chores.filter((chore) => needsAttention(chore, date)),
+    [chores.chores, date],
+  )
+  const openCount = (section: TaskSection) => openTasksFor(store.tasks, section, date, today).length
+  const counts: Record<TaskSection, number> = {
+    food: openCount('food') + food.meals.length,
+    training: openCount('training') + training.slots.filter((slot) => !slot.activity).length,
+    chores: openCount('chores') + dueChores.length,
+    work: openCount('work'),
+  }
+
+  // Everything the day holds that could be given a time, for the planner's picker.
+  const suggestions: PlanSuggestion[] = useMemo(() => {
+    const items: PlanSuggestion[] = []
+    for (const section of ['food', 'training', 'chores', 'work'] as const) {
+      for (const task of openTasksFor(store.tasks, section, date, today)) {
+        items.push({ key: `task:${task.id}`, title: task.title, section, taskId: task.id })
+      }
+    }
+    for (const meal of food.meals) {
+      items.push({ key: `meal:${meal.id ?? meal.title}`, title: `Cook ${meal.title}`, section: 'food' })
+    }
+    for (const slot of training.slots.filter((entry) => !entry.activity)) {
+      items.push({
+        key: `workout:${slot.label}`,
+        title: `${slot.label} ${workoutTitle(slot.workout)}`.trim(),
+        section: 'training',
+      })
+    }
+    for (const chore of dueChores) {
+      items.push({ key: `chore:${chore.id}`, title: chore.name, section: 'chores' })
+    }
+    return items
+  }, [store.tasks, food.meals, training.slots, dueChores, date, today])
+
+  function refresh() {
+    setRefreshKey((key) => key + 1)
+    void store.refresh()
+  }
+
+  const shown = (section: TaskSection) => matchesFilter(filter, section)
 
   return (
-    <div className="page-frame tasks-page" style={{ '--page-accent': '#d1453b' } as CSSProperties}>
-      <section className="page-hero">
-        <div className="page-hero-header">
-          <Link to="/admin/tasks" className="back-link" aria-label="Back to tasks" title="Back to tasks">
-            <span aria-hidden="true">&lt;</span>
-          </Link>
-          <div className="page-title-block">
-            <p className="eyebrow">{formatDayLabel(todayKey())}</p>
-            <h1>Tasks</h1>
-          </div>
+    <div className="tasks-page tasks-embedded">
+      <div className="tasks-toolbar">
+        <div className="tasks-filters" role="group" aria-label="Filter by type">
+          {FILTERS.map((entry) => {
+            const Icon = entry.icon
+            return (
+              <button
+                key={entry.id}
+                type="button"
+                className={`tasks-filter${filter === entry.id ? ' is-active' : ''}`}
+                aria-pressed={filter === entry.id}
+                title={entry.label}
+                onClick={() => setFilter(entry.id)}
+              >
+                <Icon size={15} aria-hidden="true" />
+                <span>{entry.label}</span>
+              </button>
+            )
+          })}
+        </div>
+
+        <div className="tasks-day-toggle" role="group" aria-label="Day">
+          {(['today', 'tomorrow'] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              className={`tasks-filter${day === id ? ' is-active' : ''}`}
+              aria-pressed={day === id}
+              onClick={() => setDay(id)}
+            >
+              {id === 'today' ? 'Today' : 'Tomorrow'}
+            </button>
+          ))}
           <button
             type="button"
             className="tasks-refresh"
-            onClick={() => void store.refresh()}
+            onClick={refresh}
             disabled={store.isLoading}
             aria-label="Refresh tasks"
             title="Refresh tasks"
@@ -56,12 +145,14 @@ export function TasksPage({ idToken = '' }: { idToken?: string }) {
             <RotateCcw size={14} aria-hidden="true" />
           </button>
         </div>
-        <p className="page-summary">What to cook, how to train, which chores are due, and the work in front of you.</p>
-      </section>
+      </div>
+
+      <p className="tasks-dayline">{formatDayLabel(date)}</p>
 
       {store.offline ? (
         <p className="sheets-error" role="alert">
-          {store.error} Tasks and today’s meals are kept on the desktop; training and chores still load without it.
+          {store.error} Tasks, meals and the hourly plan are kept on the homelab; training and chores still load
+          without it.
         </p>
       ) : store.error ? (
         <p className="sheets-error" role="alert">
@@ -70,18 +161,60 @@ export function TasksPage({ idToken = '' }: { idToken?: string }) {
       ) : null}
 
       <div className="tasks-view">
-        <Section title="Food" count={openIn('food')}>
-          <FoodSection store={store} />
-        </Section>
-        <Section title="Training" count={openIn('training')}>
-          <TrainingSection store={store} />
-        </Section>
-        <Section title="Chores" count={openIn('chores')}>
-          <ChoresSection idToken={idToken} store={store} />
-        </Section>
-        <Section title="Work" count={openIn('work')}>
-          <WorkSection store={store} />
-        </Section>
+        {shown('food') ? (
+          <Section section="food" count={counts.food}>
+            <FoodSection
+              store={store}
+              date={date}
+              today={today}
+              meals={food.meals}
+              error={online ? food.error : ''}
+              isLoading={food.isLoading}
+            />
+          </Section>
+        ) : null}
+        {shown('training') ? (
+          <Section section="training" count={counts.training}>
+            <TrainingSection
+              store={store}
+              date={date}
+              today={today}
+              slots={training.slots}
+              unplanned={training.unplanned}
+              error={training.error}
+              isLoading={training.isLoading}
+            />
+          </Section>
+        ) : null}
+        {shown('chores') ? (
+          <Section section="chores" count={counts.chores}>
+            <ChoresSection
+              store={store}
+              date={date}
+              today={today}
+              chores={chores.chores}
+              error={chores.error}
+              isLoading={chores.isLoading}
+              onMarkDone={(chore) => void chores.markDone(chore)}
+            />
+          </Section>
+        ) : null}
+        {shown('work') ? (
+          <Section section="work" count={counts.work}>
+            <WorkSection store={store} date={date} today={today} />
+          </Section>
+        ) : null}
+
+        <DayPlanner
+          key={date}
+          date={date}
+          today={today}
+          filter={filter}
+          plan={plan}
+          tasks={store}
+          suggestions={suggestions}
+          offline={store.offline}
+        />
       </div>
     </div>
   )

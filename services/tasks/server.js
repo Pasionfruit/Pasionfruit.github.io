@@ -20,6 +20,7 @@ import { createServer } from 'node:http'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, resolve } from 'node:path'
 
+import { createBlock, deleteBlock, deleteBlocksForTask, readBlocks, updateBlock } from './blocks.js'
 import { createTask, deleteTask, readTasks, TaskInputError, updateTask } from './store.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -34,6 +35,8 @@ const PORT = Number(process.env.PORT ?? 4177)
 // Loopback only unless told otherwise: a phone reaches this through a tunnel or Tailscale, which set HOST.
 const HOST = process.env.HOST ?? '127.0.0.1'
 const DATA_FILE = resolve(process.env.TASKS_FILE ?? join(here, 'data', 'tasks.json'))
+// The hourly plan sits beside the tasks, so it lands in the same volume.
+const BLOCKS_FILE = resolve(process.env.BLOCKS_FILE ?? join(dirname(DATA_FILE), 'blocks.json'))
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? 'https://abepasion.com,http://localhost:5173')
   .split(',')
   .map((value) => value.trim().replace(/\/+$/, ''))
@@ -122,9 +125,29 @@ export async function handle(request, response) {
       return task ? send(request, response, 200, { task }) : send(request, response, 404, { error: 'No such task.' })
     }
     if (match && request.method === 'DELETE') {
-      return deleteTask(DATA_FILE, match[1])
+      if (!deleteTask(DATA_FILE, match[1])) return send(request, response, 404, { error: 'No such task.' })
+      deleteBlocksForTask(BLOCKS_FILE, match[1])
+      return send(request, response, 204)
+    }
+
+    // The hourly plan. ?date=YYYY-MM-DD limits the list to one day.
+    if (path === '/blocks' && request.method === 'GET') {
+      const date = url.searchParams.get('date')
+      const blocks = readBlocks(BLOCKS_FILE).filter((block) => !date || block.date === date)
+      return send(request, response, 200, { blocks })
+    }
+    if (path === '/blocks' && request.method === 'POST') {
+      return send(request, response, 201, { block: createBlock(BLOCKS_FILE, await readBody(request)) })
+    }
+    const blockMatch = /^\/blocks\/([\w-]+)$/.exec(path)
+    if (blockMatch && request.method === 'PATCH') {
+      const block = updateBlock(BLOCKS_FILE, blockMatch[1], await readBody(request))
+      return block ? send(request, response, 200, { block }) : send(request, response, 404, { error: 'No such block.' })
+    }
+    if (blockMatch && request.method === 'DELETE') {
+      return deleteBlock(BLOCKS_FILE, blockMatch[1])
         ? send(request, response, 204)
-        : send(request, response, 404, { error: 'No such task.' })
+        : send(request, response, 404, { error: 'No such block.' })
     }
 
     if (path === '/food/today' && request.method === 'GET') {

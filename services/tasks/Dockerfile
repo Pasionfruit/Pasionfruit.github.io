@@ -1,4 +1,4 @@
-# The Tasks server as a container: two files, no dependencies. Build context is the repo root
+# The Tasks server as a container: three files, no dependencies. Build context is the repo root
 # (see docker-compose.yml); Dockerfile.dockerignore keeps it down to those files.
 FROM node:24-alpine
 
@@ -6,7 +6,7 @@ WORKDIR /app
 RUN echo '{"type":"module"}' > package.json \
  && mkdir -p /data && chown node:node /data
 
-COPY services/tasks/server.js services/tasks/store.js services/tasks/
+COPY services/tasks/server.js services/tasks/store.js services/tasks/blocks.js services/tasks/
 
 USER node
 ENV HOST=0.0.0.0 PORT=4177 TASKS_FILE=/data/tasks.json

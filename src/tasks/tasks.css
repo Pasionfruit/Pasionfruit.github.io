@@ -1035,3 +1035,274 @@ span.task-check::before {
 .task-add-form.is-inline-add .task-input[type='date'] {
   flex: 0 0 auto;
 }
+
+/* ── Toolbar: type filters and the day switch ── */
+
+.tasks-embedded {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.tasks-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.tasks-filters,
+.tasks-day-toggle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.tasks-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color var(--dur) var(--ease), background-color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+
+.tasks-filter:hover {
+  background: var(--surface-2);
+  color: var(--text-strong);
+}
+
+.tasks-filter.is-active {
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* On a phone the icons carry the filters; the labels come back when there is room. */
+@media (max-width: 560px) {
+  .tasks-filters .tasks-filter {
+    padding: 0.3rem 0.65rem;
+  }
+
+  .tasks-filters .tasks-filter span {
+    display: none;
+  }
+
+  .tasks-filters .tasks-filter.is-active span {
+    display: inline;
+  }
+}
+
+.tasks-embedded .tasks-refresh {
+  margin-left: 0.2rem;
+}
+
+.tasks-dayline {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.tasks-group-header h2 svg {
+  color: var(--text-muted);
+}
+
+/* ── Hourly plan ── */
+
+.planner-form {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.planner-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  flex: 0 1 8rem;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.planner-field-wide {
+  flex: 1 1 14rem;
+}
+
+.planner-grid {
+  --planner-hour: 3.25rem;
+  --planner-label: 3.75rem;
+  position: relative;
+  margin-top: 0.4rem;
+}
+
+.planner-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.planner-hour {
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  height: var(--planner-hour);
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.72rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.planner-hour:hover:not(:disabled) {
+  background: var(--surface-muted);
+}
+
+.planner-hour:disabled {
+  cursor: default;
+}
+
+.planner-hour-label {
+  flex-shrink: 0;
+  width: var(--planner-label);
+  padding: 0.15rem 0.4rem 0 0.1rem;
+}
+
+/* Blocks float over the hour rows; only the blocks themselves take clicks. */
+.planner-lane {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--planner-label);
+  right: 0;
+  pointer-events: none;
+}
+
+.planner-block {
+  --block-color: var(--border-strong, #aaa);
+  position: absolute;
+  left: 0.25rem;
+  right: 0.25rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-height: 1.5rem;
+  padding: 0.3rem 0.4rem 0.3rem 0.5rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--block-color);
+  border-radius: var(--radius);
+  background: var(--surface);
+  pointer-events: auto;
+}
+
+.planner-block[data-section='food'] { --block-color: #eb8909; }
+.planner-block[data-section='training'] { --block-color: #f97316; }
+.planner-block[data-section='chores'] { --block-color: #3b82f6; }
+.planner-block[data-section='work'] { --block-color: #14b8a6; }
+
+.planner-block .task-check {
+  margin-top: 0.1rem;
+  width: 1rem;
+  height: 1rem;
+}
+
+.planner-block.is-short {
+  align-items: center;
+  padding-block: 0.1rem;
+}
+
+.planner-block.is-short .planner-block-time {
+  display: none;
+}
+
+.planner-block-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.planner-block-title {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.planner-block-title svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.planner-block-title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.planner-block-time {
+  margin: 0;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.planner-block.is-done {
+  background: var(--surface-muted);
+}
+
+.planner-block.is-done .planner-block-title span {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.planner-block-remove {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.planner-block-remove:hover {
+  background: var(--surface-2);
+  color: var(--p1);
+}
+
+.planner-now {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 2px solid var(--p1);
+  pointer-events: none;
+}
+
+.planner-now::before {
+  content: '';
+  position: absolute;
+  left: -0.25rem;
+  top: -0.35rem;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--p1);
+}

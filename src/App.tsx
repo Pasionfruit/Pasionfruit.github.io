@@ -1,8 +1,5 @@
 import React, {
   type CSSProperties,
-  type FormEvent,
-  type DragEvent,
-  type KeyboardEvent,
   type ReactNode,
   useCallback,
   useEffect,
@@ -15,17 +12,13 @@ import {
   CalendarDays,
   Check,
   ChevronDown,
-  ChevronUp,
   ExternalLink,
-  BookOpen,
+  HeartPulse,
   Dumbbell,
   Newspaper,
-  List,
   ListChecks,
-  Plus,
   Pencil,
   RotateCcw,
-  Trash2,
   type LucideIcon,
 } from 'lucide-react'
 import { GoogleLogin, useGoogleOneTapLogin, type CredentialResponse } from '@react-oauth/google'
@@ -80,12 +73,10 @@ import {
 } from './admin/training/activities'
 import { PageFrame, SummaryText } from './components/PageFrame'
 import { TasksPage } from './tasks/TasksPage'
-import { applySavedOrder, arrayMove, saveOrder } from './tasks/taskOrder'
 import { useWeather, type WeatherHook } from './weather/useWeather'
 import { AdminPage } from './admin/AdminPage'
 import { CalendarWeekCard } from './admin/CalendarWeekCard'
 import { MealPlanCard } from './admin/meals/MealPlanCard'
-import { DecisionMaker } from './challenges/DecisionMaker'
 import { VerseOfTheDayCard } from './admin/VerseOfTheDayCard'
 import { AceLauncher } from './admin/ace/AceLauncher'
 import { GarminWellnessCard } from './admin/GarminCards'
@@ -93,7 +84,6 @@ import { NewsDashboard } from './admin/news/NewsDashboard'
 import { CiaraDashboard } from './admin/ciara/CiaraDashboard'
 import { ProgressCard } from './progress/ProgressCard'
 import { WorkoutText } from './training/WorkoutText'
-import { TrainingOfDayCard } from './training/TrainingOfDayCard'
 import {
   describeGarminActivity,
   byGarminStartOrder,
@@ -102,7 +92,6 @@ import {
   toDateOnlyKey,
 } from './training/workoutsOfDay'
 import { assignPlanDates, parseWorkoutTable } from './training/workoutPlan'
-import { dueDateKey, dueSortValue, formatDayLabel, isOverdue, todayKey, tomorrowKey } from './data/todoist/dates'
 import {
   adminDashboards,
   adminDashboardsById,
@@ -133,16 +122,6 @@ import type {
   TrainingRecord,
 } from './data/sheets/types'
 import { warmupAppsScript } from './data/sheets/client'
-import {
-  closeTask,
-  createTaskDetailed,
-  deleteTask,
-  getActiveTasks,
-  getTasksOfTheDay,
-  rescheduleTask,
-  updateTaskDetails,
-} from './data/todoist/repositories'
-import type { TodoistTask } from './data/todoist/types'
 import { getServerStatus, startServer } from './minecraft/api'
 
 type ThemeMode = 'light' | 'dark'
@@ -296,9 +275,10 @@ function App() {
           <Route path="admin" element={<AdminGate isAdmin={isAdmin} />}>
             {/* Tasks is where an admin starts, so the old hub lands there. */}
             <Route index element={<Navigate replace to="/admin/tasks" />} />
-            <Route path="projects" element={<AdminProjectsPage googleIdToken={googleIdToken} />} />
-            <Route path="boredom" element={<Navigate replace to="/admin/projects" />} />
-            <Route path="tasks" element={<AdminTasksPage profile={profile} googleIdToken={googleIdToken} />} />
+            <Route path="health" element={<AdminHealthPage googleIdToken={googleIdToken} />} />
+            <Route path="projects" element={<Navigate replace to="/admin/health" />} />
+            <Route path="boredom" element={<Navigate replace to="/admin/health" />} />
+            <Route path="tasks" element={<AdminTasksPage googleIdToken={googleIdToken} />} />
             <Route
               path="calendar"
               element={<AdminCalendarPage profile={profile} googleIdToken={googleIdToken} />}
@@ -314,21 +294,13 @@ function App() {
             {/* Overview came back as News; its Health tab lives on Projects and WW + TG on News. */}
             <Route path="overview" element={<Navigate replace to="/admin/news" />} />
             {['health', 'content'].map((old) => (
-              <Route key={old} path={old} element={<Navigate replace to="/admin/projects" />} />
+              <Route key={old} path={old} element={<Navigate replace to="/admin/health" />} />
             ))}
             <Route path="ciara" element={<Navigate replace to="/admin/news" />} />
           </Route>
 
-          <Route
-            path="tasks"
-            element={
-              isAdmin ? (
-                <TasksPage idToken={googleIdToken} />
-              ) : (
-                <Navigate replace to="/" />
-              )
-            }
-          />
+          {/* The task manager is the Tasks tab now. */}
+          <Route path="tasks" element={<Navigate replace to="/admin/tasks" />} />
           <Route
             path="weekly-reset"
             element={
@@ -371,11 +343,11 @@ function AdminGate({ isAdmin }: { isAdmin: boolean }) {
 }
 
 /**
- * What the admin sees at `/admin/projects`: the verse of the day, daily wellness, the
- * Progress tracker and the decision maker. Tasks and calendar are their own pages (see
+ * What the admin sees at `/admin/health`: the verse of the day, daily wellness and the
+ * Progress tracker. Tasks and calendar are their own pages (see
  * AdminBarePage). Ace is not a card here — it floats over every admin page (see AceLauncher).
  */
-function AdminProjectsPage({ googleIdToken }: { googleIdToken: string }) {
+function AdminHealthPage({ googleIdToken }: { googleIdToken: string }) {
   return (
     /*
      * This page renders its own shell rather than going through AdminPage,
@@ -384,12 +356,11 @@ function AdminProjectsPage({ googleIdToken }: { googleIdToken: string }) {
      */
     <div
       className="admin-page admin-home"
-      style={{ '--page-accent': adminDashboardsById.projects.accent } as CSSProperties}
+      style={{ '--page-accent': adminDashboardsById.health.accent } as CSSProperties}
     >
       <VerseOfTheDayCard title="Verse of the day" />
       <GarminWellnessCard title="Daily wellness" />
-      <ProgressCard title="Projects" idToken={googleIdToken} />
-      <DecisionMaker />
+      <ProgressCard title="Progress" idToken={googleIdToken} />
     </div>
   )
 }
@@ -409,10 +380,10 @@ function AdminBarePage({ dashboard, children }: { dashboard: AdminDashboardId; c
   )
 }
 
-function AdminTasksPage({ profile, googleIdToken }: { profile: UserProfile; googleIdToken: string }) {
+function AdminTasksPage({ googleIdToken }: { googleIdToken: string }) {
   return (
     <AdminBarePage dashboard="tasks">
-      <TodoistTasksCard title="Tasks of the Day" profile={profile} googleIdToken={googleIdToken} />
+      <TasksPage idToken={googleIdToken} />
     </AdminBarePage>
   )
 }
@@ -434,7 +405,7 @@ function AdminCalendarPage({ profile, googleIdToken }: { profile: UserProfile; g
 }
 
 /**
- * Training: the day's training on top, then the next event, the training data and the
+ * Training: the next event, the training data and the
  * training log (what used to be spread across /training, /training/records and
  * /training/data).
  */
@@ -443,7 +414,6 @@ function AdminTrainingPage({ profile, googleIdToken }: { profile: UserProfile; g
 
   return (
     <AdminPage meta={adminDashboardsById.training}>
-      <TrainingOfDayCard title="Training of the Day" />
       <NextEventCountdownCard title="Next Event Countdown" canWrite={canWrite} idToken={googleIdToken} />
       <TrainingDataCard title="Training" />
       <TrainingLogCard title="Training Log" />
@@ -463,7 +433,7 @@ function AdminNewsPage({ googleIdToken }: { googleIdToken: string }) {
 
 /** Minimal line icons for the admin top bar, keyed off AdminDashboardMeta.icon. */
 const ADMIN_NAV_ICONS: Record<AdminIconId, LucideIcon> = {
-  projects: BookOpen,
+  health: HeartPulse,
   tasks: ListChecks,
   calendar: CalendarDays,
   training: Dumbbell,
@@ -860,656 +830,6 @@ function HomePage() {
       </HomeSection>
 
     </div>
-  )
-}
-
-function normalizePriority(value: number) {
-  if (!Number.isFinite(value)) {
-    return 1
-  }
-
-  return Math.min(4, Math.max(1, Math.round(value)))
-}
-
-type PriorityLevel = 1 | 2 | 3 | 4
-type PriorityFilter = 'all' | PriorityLevel
-
-function parsePriorityLevel(value: string): PriorityLevel {
-  return Number(value) as PriorityLevel
-}
-
-function parsePriorityFilter(value: string): PriorityFilter {
-  return value === 'all' ? 'all' : parsePriorityLevel(value)
-}
-
-
-// The same saved-order keys the Tasks page uses, so the card and the page always agree.
-const OVERDUE_ORDER = 'overdue'
-const TODAY_ORDER = 'today'
-const TOMORROW_ORDER = 'tomorrow'
-
-
-function TodoistTasksCard({
-  title,
-  profile,
-  googleIdToken,
-}: {
-  title: string
-  profile: UserProfile
-  googleIdToken: string
-}) {
-  const todoistConfigured = isTodoistConfigured()
-  const googleEmail = getGoogleTokenEmail(googleIdToken)
-  const canEditTodoist = profile === 'admin' && googleEmail === TODOIST_EDITOR_EMAIL
-  const [rows, setRows] = useState<TodoistTask[]>([])
-  // Tomorrow's tasks load on first selection, so the card's first read stays today-only.
-  const [day, setDay] = useState<'today' | 'tomorrow'>('today')
-  const [tomorrowRows, setTomorrowRows] = useState<TodoistTask[]>([])
-  const [isLoadingTomorrow, setIsLoadingTomorrow] = useState(false)
-  const [isAdding, setIsAdding] = useState(false)
-  const [newPriority, setNewPriority] = useState<PriorityLevel>(4)
-  const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>('all')
-  const addInputRef = useRef<HTMLInputElement>(null)
-  const [newContent, setNewContent] = useState('')
-  const [isCollapsed, setIsCollapsed] = useState(false)
-  const [isLoading, setIsLoading] = useState(true)
-  const [isWriting, setIsWriting] = useState(false)
-  const [writeError, setWriteError] = useState('')
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [draft, setDraft] = useState({ content: '', description: '', priority: 4 as PriorityLevel, dueDate: '' })
-
-  const summaryOverdueCount = useMemo(() => rows.filter((row) => isOverdue(row)).length, [rows])
-  const summaryTodayCount = rows.length - summaryOverdueCount
-  const [, setOrderVersion] = useState(0)
-  // Drag to reorder is for a mouse or trackpad; touch screens keep the arrows.
-  const canDragRows = useMediaQuery('(hover: hover) and (pointer: fine)')
-  const [dragId, setDragId] = useState<string | null>(null)
-  const [dragOverId, setDragOverId] = useState<string | null>(null)
-  // Overdue rows come first, then the day's own, each in the Tasks page's order.
-  const byDue = (list: TodoistTask[]) => [...new Map(list.map((task) => [task.id, task])).values()].sort((a, b) => dueSortValue(a) - dueSortValue(b))
-  const orderedRows =
-    day === 'today'
-      ? [
-          ...applySavedOrder(byDue(rows.filter((row) => isOverdue(row))), OVERDUE_ORDER),
-          ...applySavedOrder(byDue(rows.filter((row) => !isOverdue(row))), TODAY_ORDER),
-        ]
-      : applySavedOrder(byDue(tomorrowRows), TOMORROW_ORDER)
-  const shownRows =
-    priorityFilter === 'all' ? orderedRows : orderedRows.filter((row) => normalizePriority(row.priority) === priorityFilter)
-
-  async function loadTomorrow() {
-    setIsLoadingTomorrow(true)
-    try {
-      const all = await getActiveTasks()
-      setTomorrowRows(all.filter((task) => dueDateKey(task) === tomorrowKey()))
-      setWriteError('')
-    } catch (error) {
-      setTomorrowRows([])
-      setWriteError(error instanceof Error ? error.message : 'Unable to load tomorrow’s tasks')
-    } finally {
-      setIsLoadingTomorrow(false)
-    }
-  }
-
-  function selectDay(next: 'today' | 'tomorrow') {
-    setDay(next)
-    if (next === 'tomorrow' && todoistConfigured) {
-      void loadTomorrow()
-    }
-  }
-
-  async function loadTasks() {
-    try {
-      const data = await getTasksOfTheDay()
-      setRows(data)
-      setWriteError('')
-    } catch (error) {
-      setRows([])
-      setWriteError(error instanceof Error ? error.message : 'Unable to load Todoist tasks')
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    if (!todoistConfigured) {
-      setRows([])
-      setIsLoading(false)
-      return
-    }
-
-    void loadTasks()
-  }, [])
-
-  /** New tasks land on the day being viewed: today's list makes a task due today, tomorrow's one due tomorrow. */
-  async function handleAddTask(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const content = newContent.trim()
-    if (!content || isWriting || !todoistConfigured || !canEditTodoist) {
-      return
-    }
-
-    setIsWriting(true)
-    setWriteError('')
-    try {
-      await createTaskDetailed({
-        content,
-        dueDate: day === 'tomorrow' ? tomorrowKey() : todayKey(),
-        priority: newPriority,
-      })
-      // Stay open for the next task: clear the name, keep the day and priority, and refocus.
-      setNewContent('')
-      addInputRef.current?.focus()
-      await (day === 'tomorrow' ? loadTomorrow() : loadTasks())
-    } catch (error) {
-      setWriteError(error instanceof Error ? error.message : 'Unable to add task')
-    } finally {
-      setIsWriting(false)
-    }
-  }
-
-  /** Saves a new row order under the Tasks page's keys, overdue rows apart from the day's own. */
-  function persistOrder(ids: string[]) {
-    if (day === 'tomorrow') {
-      saveOrder(TOMORROW_ORDER, ids)
-    } else {
-      const overdueIds = new Set(rows.filter((row) => isOverdue(row)).map((row) => row.id))
-      saveOrder(OVERDUE_ORDER, ids.filter((id) => overdueIds.has(id)))
-      saveOrder(TODAY_ORDER, ids.filter((id) => !overdueIds.has(id)))
-    }
-    setOrderVersion((version) => version + 1)
-  }
-
-  /** Swaps a row with its neighbour in the day's saved order. */
-  function moveRow(taskId: string, delta: -1 | 1) {
-    const from = shownRows.findIndex((row) => row.id === taskId)
-    const neighbour = shownRows[from + delta]
-    if (from < 0 || !neighbour) return
-    // Swap within the whole day's order, so a filtered view moves past the hidden rows correctly.
-    const ids = orderedRows.map((row) => row.id)
-    const a = ids.indexOf(taskId)
-    const b = ids.indexOf(neighbour.id)
-    ;[ids[a], ids[b]] = [ids[b], ids[a]]
-    persistOrder(ids)
-  }
-
-  /** Moves every missed (overdue) task to today; repeating ones resend their repeat so it isn't ended. */
-  async function handleRescheduleMissed() {
-    const missed = rows.filter((row) => isOverdue(row))
-    if (missed.length === 0 || isWriting || !todoistConfigured || !canEditTodoist) {
-      return
-    }
-
-    setIsWriting(true)
-    setWriteError('')
-    try {
-      const today = todayKey()
-      await Promise.all(
-        missed.map((task) =>
-          task.due?.is_recurring ? rescheduleTask(task.id, today, task.due.string) : rescheduleTask(task.id, today),
-        ),
-      )
-      await loadTasks()
-    } catch (error) {
-      setWriteError(error instanceof Error ? error.message : 'Unable to reschedule tasks')
-    } finally {
-      setIsWriting(false)
-    }
-  }
-
-  /** Drops the dragged row where the target row sits, in the day's saved order. */
-  function dropRow(targetId: string) {
-    const draggedId = dragId
-    setDragId(null)
-    setDragOverId(null)
-    if (!draggedId || draggedId === targetId) return
-    const ids = orderedRows.map((row) => row.id)
-    const from = ids.indexOf(draggedId)
-    const to = ids.indexOf(targetId)
-    if (from < 0 || to < 0) return
-    persistOrder(arrayMove(ids, from, to))
-  }
-
-  async function handleDeleteTask(task: TodoistTask) {
-    if (isWriting || !todoistConfigured || !canEditTodoist) {
-      return
-    }
-
-    setIsWriting(true)
-    setWriteError('')
-    try {
-      await deleteTask(task.id)
-      await (day === 'tomorrow' ? loadTomorrow() : loadTasks())
-    } catch (error) {
-      setWriteError(error instanceof Error ? error.message : 'Unable to delete task')
-    } finally {
-      setIsWriting(false)
-    }
-  }
-
-  /** Opens a task's editor, or closes it when it is already open. */
-  function toggleEdit(task: TodoistTask) {
-    if (editingId === task.id) {
-      setEditingId(null)
-      return
-    }
-    setDraft({
-      content: task.content,
-      description: task.description ?? '',
-      priority: normalizePriority(task.priority) as PriorityLevel,
-      dueDate: dueDateKey(task),
-    })
-    setEditingId(task.id)
-  }
-
-  async function handleSaveEdit(event: FormEvent<HTMLFormElement>, task: TodoistTask) {
-    event.preventDefault()
-    const content = draft.content.trim()
-    if (!content || isWriting || !todoistConfigured || !canEditTodoist) {
-      return
-    }
-
-    setIsWriting(true)
-    setWriteError('')
-    try {
-      await updateTaskDetails(task.id, { content, description: draft.description.trim(), priority: draft.priority })
-      // Only today or later; a repeating task resends its repeat so the date move doesn't end it.
-      if (draft.dueDate && draft.dueDate >= todayKey() && draft.dueDate !== dueDateKey(task)) {
-        await (task.due?.is_recurring
-          ? rescheduleTask(task.id, draft.dueDate, task.due.string)
-          : rescheduleTask(task.id, draft.dueDate))
-      }
-      setEditingId(null)
-      await (day === 'tomorrow' ? loadTomorrow() : loadTasks())
-    } catch (error) {
-      setWriteError(error instanceof Error ? error.message : 'Unable to save task')
-    } finally {
-      setIsWriting(false)
-    }
-  }
-
-  /** Pushes a task to tomorrow in one tap; a repeating task resends its repeat so it isn't ended. */
-  async function handleMoveToTomorrow(task: TodoistTask) {
-    if (isWriting || !todoistConfigured || !canEditTodoist) {
-      return
-    }
-
-    setIsWriting(true)
-    setWriteError('')
-    try {
-      await (task.due?.is_recurring
-        ? rescheduleTask(task.id, tomorrowKey(), task.due.string)
-        : rescheduleTask(task.id, tomorrowKey()))
-      setEditingId(null)
-      await (day === 'tomorrow' ? loadTomorrow() : loadTasks())
-    } catch (error) {
-      setWriteError(error instanceof Error ? error.message : 'Unable to move task to tomorrow')
-    } finally {
-      setIsWriting(false)
-    }
-  }
-
-  async function handleCompleteTask(task: TodoistTask) {
-    if (isWriting || !todoistConfigured || !canEditTodoist) {
-      return
-    }
-
-    setIsWriting(true)
-    setWriteError('')
-    try {
-      await closeTask(task.id)
-      await (day === 'tomorrow' ? loadTomorrow() : loadTasks())
-    } catch (error) {
-      setWriteError(error instanceof Error ? error.message : 'Unable to mark task complete')
-    } finally {
-      setIsWriting(false)
-    }
-  }
-
-  return (
-    <article className={`info-card home-todoist-card sheets-card${isCollapsed ? ' is-collapsed' : ''}`}>
-      <div className="section-card-header">
-        <div className="section-card-title-row">
-          {/* Icon-only, so the name lives in aria-label and the hover tooltip. */}
-          <Link to="/tasks" className="admin-quick-link" aria-label="Full task manager" title="Full task manager">
-            <List size={15} strokeWidth={1.8} aria-hidden="true" />
-          </Link>
-          <select
-            className="task-input todoist-priority-select"
-            value={priorityFilter}
-            aria-label="Filter by priority"
-            title="Filter by priority"
-            onChange={(event) => setPriorityFilter(parsePriorityFilter(event.target.value))}
-          >
-            <option value="all">All</option>
-            <option value="1">P1</option>
-            <option value="2">P2</option>
-            <option value="3">P3</option>
-            <option value="4">P4</option>
-          </select>
-          <h3>{title}</h3>
-        </div>
-        <div className="section-card-actions">
-          {todoistConfigured && canEditTodoist ? (
-            <button
-              type="button"
-              className="section-collapse-btn"
-              aria-label="Reschedule missed tasks to today"
-              title="Reschedule missed tasks to today"
-              disabled={isWriting || summaryOverdueCount === 0}
-              onClick={() => void handleRescheduleMissed()}
-            >
-              <RotateCcw size={16} strokeWidth={1.8} aria-hidden="true" />
-            </button>
-          ) : null}
-          {todoistConfigured && canEditTodoist ? (
-            <button
-              type="button"
-              className="section-collapse-btn"
-              aria-expanded={isAdding}
-              aria-label={`Add task to ${day === 'tomorrow' ? 'tomorrow' : 'today'}`}
-              title={`Add task to ${day === 'tomorrow' ? 'tomorrow' : 'today'}`}
-              onClick={() => setIsAdding((value) => !value)}
-            >
-              <Plus size={16} strokeWidth={1.8} aria-hidden="true" />
-            </button>
-          ) : null}
-          <button
-            type="button"
-            className="section-collapse-btn home-todoist-collapse-btn"
-            aria-expanded={!isCollapsed}
-            aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} ${title}`}
-            onClick={() => setIsCollapsed((value) => !value)}
-          >
-            <ChevronDown size={16} strokeWidth={1.8} aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-
-      <div className="home-todoist-collapsible">
-          <div className="experience-toggle todoist-day-toggle" role="tablist" aria-label="Tasks by day">
-            {(['today', 'tomorrow'] as const).map((id) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={day === id}
-                className={`experience-toggle-btn ${day === id ? 'active' : ''}`}
-                onClick={() => selectDay(id)}
-              >
-                {id === 'today' ? 'Today' : 'Tomorrow'}
-              </button>
-            ))}
-          </div>
-
-          <p className="sheets-meta">
-            {day === 'today' ? 'Scope: Today + overdue tasks from Todoist.' : 'Scope: Tasks due tomorrow.'}
-          </p>
-
-          {!todoistConfigured ? (
-            <p className="sheets-error">Set VITE_TODOIST_API_TOKEN in your .env file, then restart the app.</p>
-          ) : null}
-
-          {todoistConfigured && isLoading ? <p className="sheets-meta">Loading Todoist tasks...</p> : null}
-
-          {!canEditTodoist ? (
-            <p className="sheets-meta">
-              Edit access restricted to admin.
-            </p>
-          ) : null}
-
-          {todoistConfigured && day === 'tomorrow' && isLoadingTomorrow ? (
-            <p className="sheets-meta">Loading tomorrow’s tasks...</p>
-          ) : null}
-
-          {todoistConfigured && (day === 'today' ? !isLoading : !isLoadingTomorrow) ? (
-            <div className="todoist-summary">
-              <p className="sheets-meta">
-                {day === 'today' ? (
-                  <>
-                    {summaryOverdueCount > 0 ? (
-                      <span className="todoist-summary-alert">{summaryOverdueCount} overdue</span>
-                    ) : null}
-                    {summaryOverdueCount > 0 ? ' · ' : ''}
-                    {summaryTodayCount} due today
-                  </>
-                ) : (
-                  <>{tomorrowRows.length} due tomorrow</>
-                )}
-              </p>
-
-              {shownRows.length > 0 ? (
-                <ol className={`todoist-task-list ${day === 'today' ? 'is-numbered' : 'is-unnumbered'}`}>
-                  {shownRows.map((row, index) => (
-                    <li
-                      key={`summary-${row.id}`}
-                      className={`todoist-task-item${dragId === row.id ? ' is-dragging' : ''}${dragOverId === row.id && dragId !== row.id ? ' is-drop-target' : ''}`}
-                      {...(canDragRows && canEditTodoist && editingId !== row.id
-                        ? {
-                            draggable: true,
-                            onDragStart: (event: DragEvent<HTMLLIElement>) => {
-                              event.dataTransfer.effectAllowed = 'move'
-                              event.dataTransfer.setData('text/plain', row.id)
-                              setDragId(row.id)
-                            },
-                            onDragOver: (event: DragEvent<HTMLLIElement>) => {
-                              if (!dragId) return
-                              event.preventDefault()
-                              setDragOverId(row.id)
-                            },
-                            onDrop: (event: DragEvent<HTMLLIElement>) => {
-                              event.preventDefault()
-                              dropRow(row.id)
-                            },
-                            onDragEnd: () => {
-                              setDragId(null)
-                              setDragOverId(null)
-                            },
-                          }
-                        : {})}
-                    >
-                    {day === 'today' ? (
-                      <span className="todoist-task-number" aria-hidden="true">
-                        {index + 1}
-                      </span>
-                    ) : null}
-                    <div className="todoist-task-stack">
-                    <div
-                      className={`todoist-task-row${row.is_completed ? ' is-completed' : ''}${editingId === row.id ? ' is-editing' : ''}`}
-                      data-priority={normalizePriority(row.priority)}
-                    >
-                      <button
-                        type="button"
-                        className="todoist-complete-btn"
-                        data-priority={normalizePriority(row.priority)}
-                        onClick={() => void handleCompleteTask(row)}
-                        disabled={isWriting || row.is_completed || !canEditTodoist}
-                        title={canEditTodoist ? 'Mark complete' : undefined}
-                        aria-label={`Complete: ${row.content}`}
-                      />
-                      <div
-                        className="todoist-task-content"
-                        {...(canEditTodoist
-                          ? {
-                              role: 'button',
-                              tabIndex: 0,
-                              'aria-expanded': editingId === row.id,
-                              'aria-label': `Edit: ${row.content}`,
-                              onClick: () => toggleEdit(row),
-                              onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
-                                if (event.key === 'Enter' || event.key === ' ') {
-                                  event.preventDefault()
-                                  toggleEdit(row)
-                                }
-                              },
-                            }
-                          : {})}
-                      >
-                        <p className={row.is_completed ? 'todoist-task-done' : ''}>{row.content}</p>
-                      </div>
-                      {isOverdue(row) ? (
-                        <p className="todoist-summary-overdue">{formatDayLabel(dueDateKey(row))}</p>
-                      ) : null}
-                      {canEditTodoist ? (
-                        <div className="todoist-row-actions">
-                          <button
-                            type="button"
-                            className="todoist-row-btn"
-                            aria-label={`Move ${row.content} up`}
-                            title="Move up"
-                            disabled={isWriting || index === 0}
-                            onClick={() => moveRow(row.id, -1)}
-                          >
-                            <ChevronUp size={14} strokeWidth={1.8} aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            className="todoist-row-btn"
-                            aria-label={`Move ${row.content} down`}
-                            title="Move down"
-                            disabled={isWriting || index === shownRows.length - 1}
-                            onClick={() => moveRow(row.id, 1)}
-                          >
-                            <ChevronDown size={14} strokeWidth={1.8} aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            className="todoist-row-btn is-danger"
-                            aria-label={`Delete ${row.content}`}
-                            title="Delete task"
-                            disabled={isWriting}
-                            onClick={() => void handleDeleteTask(row)}
-                          >
-                            <Trash2 size={14} strokeWidth={1.8} aria-hidden="true" />
-                          </button>
-                        </div>
-                      ) : null}
-                    </div>
-                    {canEditTodoist && editingId === row.id ? (
-                      <form className="todoist-inline-edit" onSubmit={(event) => void handleSaveEdit(event, row)}>
-                        <input
-                          className="task-input"
-                          value={draft.content}
-                          autoFocus
-                          aria-label="Task name"
-                          onChange={(event) => setDraft((current) => ({ ...current, content: event.target.value }))}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Escape') setEditingId(null)
-                          }}
-                        />
-                        <textarea
-                          className="task-input todoist-inline-edit-desc"
-                          value={draft.description}
-                          placeholder="Description"
-                          aria-label="Task description"
-                          onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))}
-                        />
-                        <div className="todoist-inline-edit-row">
-                          <select
-                            className="task-input"
-                            value={draft.priority}
-                            aria-label="Task priority"
-                            onChange={(event) =>
-                              setDraft((current) => ({ ...current, priority: parsePriorityLevel(event.target.value) }))
-                            }
-                          >
-                            <option value={1}>P1</option>
-                            <option value={2}>P2</option>
-                            <option value={3}>P3</option>
-                            <option value={4}>P4</option>
-                          </select>
-                          <input
-                            type="date"
-                            className="task-input"
-                            value={draft.dueDate}
-                            aria-label="Due date"
-                            onChange={(event) => setDraft((current) => ({ ...current, dueDate: event.target.value }))}
-                          />
-                          {row.due?.is_recurring ? <span className="sheets-meta">Repeat stays as is</span> : null}
-                        </div>
-                        <div className="todoist-inline-edit-actions">
-                          <button type="submit" className="task-btn is-primary" disabled={isWriting || !draft.content.trim()}>
-                            Save
-                          </button>
-                          <button type="button" className="task-btn" onClick={() => setEditingId(null)}>
-                            Cancel
-                          </button>
-                          {dueDateKey(row) !== tomorrowKey() ? (
-                            <button
-                              type="button"
-                              className="task-btn"
-                              disabled={isWriting}
-                              onClick={() => void handleMoveToTomorrow(row)}
-                            >
-                              Move to tomorrow
-                            </button>
-                          ) : null}
-                        </div>
-                      </form>
-                    ) : null}
-                    </div>
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <p className="sheets-meta">
-                  {priorityFilter !== 'all'
-                    ? `No P${priorityFilter} tasks ${day === 'today' ? 'today' : 'tomorrow'}.`
-                    : day === 'today'
-                      ? 'No tasks due today or overdue.'
-                      : 'Nothing due tomorrow.'}
-                </p>
-              )}
-
-            </div>
-          ) : null}
-
-          {todoistConfigured && !isLoading && rows.length === 0 && !canEditTodoist && !writeError ? (
-            <p className="sheets-meta">No tasks due today or overdue.</p>
-          ) : null}
-
-          {isAdding && todoistConfigured && canEditTodoist ? (
-            <form className="task-add-form todoist-add-form" onSubmit={(event) => void handleAddTask(event)}>
-              <input
-                ref={addInputRef}
-                className="task-input"
-                value={newContent}
-                autoFocus
-                placeholder="Task name"
-                aria-label="New task name"
-                onChange={(event) => setNewContent(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape') setIsAdding(false)
-                }}
-              />
-              <div className="task-edit-row is-inline">
-                <span className="sheets-meta">Due {day === 'tomorrow' ? 'tomorrow' : 'today'}</span>
-                <select
-                  className="task-input"
-                  value={newPriority}
-                  aria-label="New task priority"
-                  onChange={(event) => setNewPriority(parsePriorityLevel(event.target.value))}
-                >
-                  <option value={1}>P1</option>
-                  <option value={2}>P2</option>
-                  <option value={3}>P3</option>
-                  <option value={4}>P4</option>
-                </select>
-              </div>
-              <div className="task-edit-actions">
-                <button type="submit" className="task-btn is-primary" disabled={isWriting || !newContent.trim()}>
-                  Add task
-                </button>
-                <button type="button" className="task-btn" onClick={() => setIsAdding(false)}>
-                  Cancel
-                </button>
-              </div>
-            </form>
-          ) : null}
-
-          {writeError ? <p className="sheets-error">{writeError}</p> : null}
-      </div>
-    </article>
   )
 }
 
@@ -2869,15 +2189,21 @@ function TrainingDataCard({ title }: { title: string }) {
     <article className="info-card section-page-card health-data-card">
       <div className="section-card-header">
         <h3>{title}</h3>
-        <button
-          type="button"
-          className="section-collapse-btn"
-          aria-expanded={!isCollapsed}
-          aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} ${title}`}
-          onClick={() => setIsCollapsed((value) => !value)}
-        >
-          <ChevronDown size={16} strokeWidth={1.8} aria-hidden="true" />
-        </button>
+        <div className="section-card-actions">
+          {/* Where the week's workouts are set; this card is the Training tab's way in. */}
+          <Link to="/weekly-reset" className="admin-quick-link" aria-label="Weekly reset" title="Weekly reset">
+            <RotateCcw size={15} strokeWidth={1.8} aria-hidden="true" />
+          </Link>
+          <button
+            type="button"
+            className="section-collapse-btn"
+            aria-expanded={!isCollapsed}
+            aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} ${title}`}
+            onClick={() => setIsCollapsed((value) => !value)}
+          >
+            <ChevronDown size={16} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
       {isCollapsed ? null : (

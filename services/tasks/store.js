@@ -18,7 +18,10 @@ const MAX_TITLE = 300
 
 export class TaskInputError extends Error {}
 
-export function readTasks(file) {
+/** The same read, under the name the task code and its tests use. */
+export const readTasks = readList
+
+export function readList(file) {
   if (!existsSync(file)) return []
   try {
     const parsed = JSON.parse(readFileSync(file, 'utf8'))
@@ -30,7 +33,7 @@ export function readTasks(file) {
   }
 }
 
-function writeTasks(file, tasks) {
+export function writeList(file, tasks) {
   mkdirSync(dirname(file), { recursive: true })
   const temp = `${file}.tmp`
   writeFileSync(temp, JSON.stringify(tasks, null, 2))
@@ -65,13 +68,13 @@ export function createTask(file, input, now = new Date()) {
     doneAt: '',
     createdAt: now.toISOString(),
   }
-  writeTasks(file, [...readTasks(file), task])
+  writeList(file, [...readList(file), task])
   return task
 }
 
 /** Changes only the fields the patch names; returns the task, or null if there is none. */
 export function updateTask(file, id, patch, now = new Date()) {
-  const tasks = readTasks(file)
+  const tasks = readList(file)
   const index = tasks.findIndex((task) => task.id === id)
   if (index === -1) return null
 
@@ -85,14 +88,14 @@ export function updateTask(file, id, patch, now = new Date()) {
   }
 
   tasks[index] = next
-  writeTasks(file, tasks)
+  writeList(file, tasks)
   return next
 }
 
 export function deleteTask(file, id) {
-  const tasks = readTasks(file)
+  const tasks = readList(file)
   const kept = tasks.filter((task) => task.id !== id)
   if (kept.length === tasks.length) return false
-  writeTasks(file, kept)
+  writeList(file, kept)
   return true
 }

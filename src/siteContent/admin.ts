@@ -4,9 +4,9 @@ import type { AdminDashboardId, AdminDashboardMeta } from './shared'
  * The admin nav. Order here drives the icon bar in the top bar — there is no
  * hamburger menu and no section list once you are signed in as admin.
  *
- * Tasks sits in the middle and is where an admin lands. Projects keeps the verse,
- * daily wellness and the 90-day Progress tracker; Training has the day's training
- * on top of the data and the log; News is the headlines.
+ * Tasks sits in the middle and is where an admin lands. Health keeps the verse,
+ * daily wellness and the 90-day Progress tracker; Training has the countdown, the
+ * data and the log; News is the headlines.
  */
 export const adminDashboards: AdminDashboardMeta[] = [
   {
@@ -19,29 +19,29 @@ export const adminDashboards: AdminDashboardMeta[] = [
     eyebrow: 'Schedule',
   },
   {
-    id: 'projects',
-    title: 'Projects',
-    path: '/admin/projects',
-    icon: 'projects',
+    id: 'health',
+    title: 'Health',
+    path: '/admin/health',
+    icon: 'health',
     summary: 'Verse of the day, daily wellness, and the 90-day Progress tracker',
     accent: '#00cccc',
-    eyebrow: 'Goals',
+    eyebrow: 'Wellness',
   },
   {
     id: 'tasks',
     title: 'Tasks',
     path: '/admin/tasks',
     icon: 'tasks',
-    summary: 'Tasks of the day from Todoist',
+    summary: 'Food, training, chores and work for the day, and an hourly plan',
     accent: '#00cccc',
-    eyebrow: 'Todoist',
+    eyebrow: 'Today',
   },
   {
     id: 'training',
     title: 'Training',
     path: '/admin/training',
     icon: 'training',
-    summary: "Today's training, workouts, and the training log",
+    summary: 'The next event, the training data, and the training log',
     accent: '#f97316',
     eyebrow: 'Fitness',
   },

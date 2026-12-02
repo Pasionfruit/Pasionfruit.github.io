@@ -81,6 +81,9 @@ function renderAt(path: string, email?: string) {
   )
 }
 
+/** The Tasks tab has no page title; its hourly plan is the heading that shows it has rendered. */
+const TASKS_PAGE_HEADING = /^Hourly plan/
+
 /** The home page's h1 is the hero name. */
 const HOME_TITLE = 'Abe Pasion'
 
@@ -428,7 +431,7 @@ describe('admin routing', () => {
   it('lands the admin on Tasks at /', async () => {
     renderAt('/', ADMIN_EMAIL)
 
-    expect(await screen.findByRole('heading', { name: 'Tasks of the Day' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: TASKS_PAGE_HEADING })).toBeTruthy()
     // Ace floats over the page rather than taking a card on it.
     expect(screen.getByRole('button', { name: 'Open Ace' })).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Assistant Ace' })).toBeNull()
@@ -445,9 +448,9 @@ describe('admin routing', () => {
   })
 
   it.each([
-    ['/admin/tasks', 'Tasks of the Day'],
+    ['/admin/tasks', TASKS_PAGE_HEADING],
     ['/admin/calendar', 'Calendar and Weather'],
-  ])('renders %s as a bare page holding just %s', async (path, heading) => {
+  ])('renders %s as a bare page holding just the heading %s', async (path, heading) => {
     renderAt(path, ADMIN_EMAIL)
 
     expect(await screen.findByRole('heading', { name: heading })).toBeTruthy()
@@ -499,7 +502,7 @@ describe('admin routing', () => {
     'sends the removed dashboard %s back to home',
     async (path) => {
       renderAt(path, ADMIN_EMAIL)
-      expect(await screen.findByRole('heading', { name: 'Tasks of the Day' })).toBeTruthy()
+      expect(await screen.findByRole('heading', { name: TASKS_PAGE_HEADING })).toBeTruthy()
     },
   )
 
@@ -507,18 +510,18 @@ describe('admin routing', () => {
     renderAt('/', ADMIN_EMAIL)
 
     const labels = [...document.querySelectorAll('.admin-nav-link')].map((link) => link.textContent?.trim())
-    // Tasks is in the middle; wellness and Progress live on Projects, headlines and WW + TG on News.
-    expect(labels).toEqual(['Calendar', 'Projects', 'Tasks', 'Training', 'News'])
+    // Tasks is in the middle; wellness and Progress live on Health, headlines and WW + TG on News.
+    expect(labels).toEqual(['Calendar', 'Health', 'Tasks', 'Training', 'News'])
   })
 
   it.each(['/admin/journal', '/admin/personal'])('sends the removed Journal page %s to Tasks', async (path) => {
     renderAt(path, ADMIN_EMAIL)
-    expect(await screen.findByRole('heading', { name: 'Tasks of the Day' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: TASKS_PAGE_HEADING })).toBeTruthy()
   })
 
   it('folds /admin into Tasks', async () => {
     renderAt('/admin', ADMIN_EMAIL)
-    expect(await screen.findByRole('heading', { name: 'Tasks of the Day' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: TASKS_PAGE_HEADING })).toBeTruthy()
   })
 
   it('sends the retired /training route to the Training page', () => {
@@ -526,50 +529,31 @@ describe('admin routing', () => {
     expect(pageTitle()).toBe('Training')
   })
 
-  it('links the weekly reset from Training and the full task manager from the Tasks page', async () => {
+  it('links the weekly reset from the Training card, and nothing to a Todoist task manager from Tasks', async () => {
     renderAt('/admin/training', ADMIN_EMAIL)
-    await screen.findByRole('heading', { name: 'Training of the Day' })
-    const trainingHrefs = [...document.querySelectorAll('.admin-quick-link')].map((link) => link.getAttribute('href'))
-    expect(trainingHrefs).toEqual(['/weekly-reset'])
-    cleanup()
-
-    renderAt('/admin/tasks', ADMIN_EMAIL)
-    await screen.findByRole('heading', { name: 'Tasks of the Day' })
-    const taskHrefs = [...document.querySelectorAll('.admin-quick-link')].map((link) => link.getAttribute('href'))
-    expect(taskHrefs).toEqual(['/tasks'])
-  })
-
-  it('shows the task manager link on Tasks of the Day, and the weekly reset on Training of the Day', async () => {
-    const headerOf = async (name: string) => {
-      const heading = await screen.findByRole('heading', { name })
-      const header = heading.closest('.section-card-header')
-      if (!header) {
-        throw new Error(`${name} header not found`)
-      }
-      return header as HTMLElement
-    }
-
-    renderAt('/admin/tasks', ADMIN_EMAIL)
-    const tasksHeader = await headerOf('Tasks of the Day')
-    const tasks = within(tasksHeader).getByRole('link', { name: 'Full task manager' })
-    expect(tasks.textContent).toBe('')
-    expect(tasks.getAttribute('title')).toBe('Full task manager')
-    expect(within(tasksHeader).queryByRole('link', { name: 'Weekly reset' })).toBeNull()
-
-    cleanup()
-    renderAt('/admin/training', ADMIN_EMAIL)
-    const trainingHeader = await headerOf('Training of the Day')
-    const reset = within(trainingHeader).getByRole('link', { name: 'Weekly reset' })
+    const heading = await screen.findByRole('heading', { name: 'Training', level: 3 })
+    const header = heading.closest('.section-card-header') as HTMLElement
+    const reset = within(header).getByRole('link', { name: 'Weekly reset' })
     expect(reset.textContent).toBe('')
     expect(reset.getAttribute('href')).toBe('/weekly-reset')
+    // It is the only way to the page, so there must be exactly one.
+    expect([...document.querySelectorAll('.admin-quick-link')].map((link) => link.getAttribute('href'))).toEqual([
+      '/weekly-reset',
+    ])
+    cleanup()
+
+    renderAt('/admin/tasks', ADMIN_EMAIL)
+    await screen.findByRole('heading', { name: TASKS_PAGE_HEADING })
+    expect(document.querySelectorAll('.admin-quick-link')).toHaveLength(0)
   })
 
-  it('puts Training of the Day at the top of the Training page, above the workouts: no Milestones', async () => {
+  it('puts the next event countdown at the top of the Training page, above the workouts: no Training of the Day, no Milestones', async () => {
     renderAt('/admin/training', ADMIN_EMAIL)
 
-    const today = await screen.findByRole('heading', { name: 'Training of the Day' })
+    const countdown = await screen.findByRole('heading', { name: 'Next Event Countdown' })
     const workouts = await screen.findByRole('tab', { name: 'Workouts' })
-    expect(today.compareDocumentPosition(workouts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(countdown.compareDocumentPosition(workouts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Training of the Day' })).toBeNull()
     const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent)
     expect(tabs).toEqual(expect.arrayContaining(['Workouts', 'Runs', 'Swims', 'Bikes']))
     expect(tabs).not.toContain('Health')
@@ -604,8 +588,8 @@ describe('admin routing', () => {
     expect(pageTitle()).toBe('News')
   })
 
-  it.each(['/admin/health', '/admin/content', '/admin/boredom'])(
-    'sends the retired %s to Projects',
+  it.each(['/admin/projects', '/admin/content', '/admin/boredom'])(
+    'sends the retired %s to Health',
     async (path) => {
       renderAt(path, ADMIN_EMAIL)
       expect(await screen.findByRole('heading', { name: 'Verse of the day' })).toBeTruthy()
@@ -620,14 +604,15 @@ describe('admin routing', () => {
     expect(screen.queryByRole('heading', { name: 'Chores' })).toBeNull()
   })
 
-  it('puts the verse, daily wellness and Projects on the Projects page, with no news, WW + TG or training', async () => {
-    renderAt('/admin/projects', ADMIN_EMAIL)
+  it('puts the verse, daily wellness and Progress on the Health tab, with no decision maker, news, WW + TG or training', async () => {
+    renderAt('/admin/health', ADMIN_EMAIL)
 
     expect(await screen.findByRole('heading', { name: 'Verse of the day' })).toBeTruthy()
     expect(await screen.findByRole('heading', { name: 'Daily wellness', level: 3 })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Projects' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Progress' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Projects' })).toBeNull()
     expect(screen.queryByRole('heading', { name: '365 Challenges' })).toBeNull()
-    expect(screen.getByRole('heading', { name: 'Decision maker' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Decision maker' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'WW + TG' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Local' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Training of the Day' })).toBeNull()

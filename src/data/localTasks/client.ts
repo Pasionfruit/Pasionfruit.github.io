@@ -57,7 +57,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export async function listLocalTasks(): Promise<LocalTask[]> {
-  return (await request<{ tasks: LocalTask[] }>('/tasks')).tasks
+  return (await request<{ tasks?: LocalTask[] }>('/tasks')).tasks ?? []
 }
 
 export async function createLocalTask(draft: TaskDraft): Promise<LocalTask> {
@@ -80,8 +80,45 @@ export async function deleteLocalTask(id: string): Promise<void> {
   await request<void>(`/tasks/${id}`, { method: 'DELETE' })
 }
 
+/** A span of one day in the hourly plan. Times are local 'HH:MM' on a 15-minute grid; end may be '24:00'. */
+export type DayBlock = {
+  id: string
+  date: string
+  start: string
+  end: string
+  title: string
+  /** The kind of thing it is, or '' for none. */
+  section: TaskSection | ''
+  /** The task this block schedules, or ''; its done state is then the task's. */
+  taskId: string
+  done: boolean
+}
+
+export type BlockDraft = Pick<DayBlock, 'date' | 'start' | 'end' | 'title' | 'section'> & { taskId?: string }
+
+export async function listBlocks(date: string): Promise<DayBlock[]> {
+  return (await request<{ blocks?: DayBlock[] }>(`/blocks?date=${encodeURIComponent(date)}`)).blocks ?? []
+}
+
+export async function createBlock(draft: BlockDraft): Promise<DayBlock> {
+  const data = await request<{ block: DayBlock }>('/blocks', { method: 'POST', body: JSON.stringify(draft) })
+  return data.block
+}
+
+export async function updateBlock(
+  id: string,
+  patch: Partial<Pick<DayBlock, 'title' | 'start' | 'end' | 'section' | 'done'>>,
+): Promise<DayBlock> {
+  const data = await request<{ block: DayBlock }>(`/blocks/${id}`, { method: 'PATCH', body: JSON.stringify(patch) })
+  return data.block
+}
+
+export async function deleteBlock(id: string): Promise<void> {
+  await request<void>(`/blocks/${id}`, { method: 'DELETE' })
+}
+
 /** What the POV Cooking meal plan has for a day (default: today, as the server sees it). */
 export async function getPlannedMeals(date?: string): Promise<PlannedMeal[]> {
   const query = date ? `?date=${date}` : ''
-  return (await request<{ meals: PlannedMeal[] }>(`/food/today${query}`)).meals
+  return (await request<{ meals?: PlannedMeal[] }>(`/food/today${query}`)).meals ?? []
 }
