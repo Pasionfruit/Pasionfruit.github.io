@@ -115,7 +115,7 @@ export function planImport(tasks, exclude = null) {
 }
 
 async function main(argv) {
-  const flagValues = new Set(['--url', '--exclude'].map((flag) => argv[argv.indexOf(flag) + 1]))
+  const flagValues = new Set(['--url', '--exclude'].filter((flag) => argv.includes(flag)).map((flag) => argv[argv.indexOf(flag) + 1]))
   const file = argv.find((arg) => !arg.startsWith('--') && !flagValues.has(arg))
   const write = argv.includes('--write')
   const urlFlag = argv.indexOf('--url')
