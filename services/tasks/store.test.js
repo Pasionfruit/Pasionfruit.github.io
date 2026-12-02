@@ -29,6 +29,12 @@ describe('task store', () => {
     expect(readTasks(file)).toEqual([task])
   })
 
+  it('accepts every type, including etc, and nothing else', () => {
+    for (const section of ['food', 'training', 'chores', 'work', 'etc']) {
+      expect(createTask(file, { title: section, section }).section).toBe(section)
+    }
+  })
+
   it('rejects a blank title, an unknown section and a malformed date', () => {
     expect(() => createTask(file, { title: '  ', section: 'work' })).toThrow(TaskInputError)
     expect(() => createTask(file, { title: 'x', section: 'play' })).toThrow(TaskInputError)

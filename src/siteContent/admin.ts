@@ -5,8 +5,8 @@ import type { AdminDashboardId, AdminDashboardMeta } from './shared'
  * hamburger menu and no section list once you are signed in as admin.
  *
  * Tasks sits in the middle and is where an admin lands. Health keeps the verse,
- * daily wellness and the 90-day Progress tracker; Training has the countdown, the
- * data and the log; News is the headlines.
+ * daily wellness, the next-event countdown and the training data and log; Finance is
+ * a high-level money glance; News is the headlines.
  */
 export const adminDashboards: AdminDashboardMeta[] = [
   {
@@ -23,7 +23,7 @@ export const adminDashboards: AdminDashboardMeta[] = [
     title: 'Health',
     path: '/admin/health',
     icon: 'health',
-    summary: 'Verse of the day, daily wellness, and the 90-day Progress tracker',
+    summary: 'Verse of the day, daily wellness, the next event, and training',
     accent: '#00cccc',
     eyebrow: 'Wellness',
   },
@@ -32,18 +32,18 @@ export const adminDashboards: AdminDashboardMeta[] = [
     title: 'Tasks',
     path: '/admin/tasks',
     icon: 'tasks',
-    summary: 'Food, training, chores and work for the day, and an hourly plan',
+    summary: 'Food, training, chores, work and more for the day, and an hourly plan',
     accent: '#00cccc',
     eyebrow: 'Today',
   },
   {
-    id: 'training',
-    title: 'Training',
-    path: '/admin/training',
-    icon: 'training',
-    summary: 'The next event, the training data, and the training log',
-    accent: '#f97316',
-    eyebrow: 'Fitness',
+    id: 'finance',
+    title: 'Finance',
+    path: '/admin/finance',
+    icon: 'finance',
+    summary: 'Net worth, spending this month, and what is due soon',
+    accent: '#22c55e',
+    eyebrow: 'Money',
   },
   {
     id: 'news',

@@ -2,3 +2,4 @@
 !services/tasks/server.js
 !services/tasks/store.js
 !services/tasks/blocks.js
+!services/tasks/finance.js

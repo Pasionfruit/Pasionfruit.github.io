@@ -1,12 +1,10 @@
-import { useState } from 'react'
 import { formatDayLabel } from '../../data/todoist/dates'
 import type { TaskSection } from '../../data/localTasks/client'
 import { doneTasksFor, openTasksFor, sortOpenTasks } from '../taskDay'
 import type { LocalTasksStore } from '../useLocalTasks'
 
 /**
- * One section's own tasks from the local server, for the day on screen, with a
- * one-line add form. Finished tasks fold away under a count so the list shows
+ * One section's own tasks from the local server, for the day on screen, Finished tasks fold away under a count so the list shows
  * what is left. A new task on another day starts due that day. The parent keys
  * this by day, so the form starts fresh when the day changes.
  */
@@ -15,30 +13,15 @@ export function LocalTaskList({
   store,
   date,
   today,
-  placeholder = 'Add a task',
 }: {
   section: TaskSection
   store: LocalTasksStore
   date: string
   today: string
-  placeholder?: string
 }) {
   const isToday = date === today
-  const [title, setTitle] = useState('')
-  const [due, setDue] = useState(isToday ? '' : date)
-  const [isAdding, setIsAdding] = useState(false)
-
   const open = sortOpenTasks(openTasksFor(store.tasks, section, date, today))
   const done = doneTasksFor(store.tasks, section, date, today)
-
-  async function handleAdd() {
-    const trimmed = title.trim()
-    if (!trimmed || isAdding) return
-    setIsAdding(true)
-    const added = await store.add({ title: trimmed, section, due })
-    setIsAdding(false)
-    if (added) setTitle('')
-  }
 
   return (
     <>
@@ -103,34 +86,6 @@ export function LocalTaskList({
           </ul>
         </details>
       ) : null}
-
-      <form
-        className="task-add-form is-inline-add"
-        onSubmit={(event) => {
-          event.preventDefault()
-          void handleAdd()
-        }}
-      >
-        <input
-          className="task-input"
-          value={title}
-          placeholder={placeholder}
-          aria-label={`New ${section} task`}
-          disabled={store.offline}
-          onChange={(event) => setTitle(event.target.value)}
-        />
-        <input
-          className="task-input"
-          type="date"
-          value={due}
-          aria-label={`Due date for new ${section} task`}
-          disabled={store.offline}
-          onChange={(event) => setDue(event.target.value)}
-        />
-        <button type="submit" className="task-btn is-primary" disabled={store.offline || isAdding || !title.trim()}>
-          Add
-        </button>
-      </form>
     </>
   )
 }

@@ -20,6 +20,7 @@ import { createServer } from 'node:http'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, resolve } from 'node:path'
 
+import { fetchFinanceSummary } from './finance.js'
 import { createBlock, deleteBlock, deleteBlocksForTask, readBlocks, updateBlock } from './blocks.js'
 import { createTask, deleteTask, readTasks, TaskInputError, updateTask } from './store.js'
 
@@ -43,6 +44,8 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? 'https://abepasion.com,h
   .filter(Boolean)
 const POV_API_URL = (process.env.POV_API_URL ?? '').trim().replace(/\/+$/, '')
 const POV_SERVICE_TOKEN = process.env.POV_SERVICE_TOKEN ?? ''
+// The finance app on this PC. Read-only: only its overview, trimmed to a summary (see finance.js).
+const FINANCE_API_URL = (process.env.FINANCE_API_URL ?? '').trim().replace(/\/+$/, '')
 
 function corsHeaders(request) {
   const origin = request.headers.origin ?? ''
@@ -155,6 +158,11 @@ export async function handle(request, response) {
       return send(request, response, status, payload)
     }
 
+    if (path === '/finance/summary' && request.method === 'GET') {
+      const { status, payload } = await fetchFinanceSummary(FINANCE_API_URL)
+      return send(request, response, status, payload)
+    }
+
     return send(request, response, 404, { error: 'Not found.' })
   } catch (error) {
     if (error instanceof TaskInputError) return send(request, response, 400, { error: error.message })
@@ -168,5 +176,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   createServer((request, response) => void handle(request, response)).listen(PORT, HOST, () => {
     console.log(`Tasks server on http://${HOST}:${PORT} — tasks in ${DATA_FILE}`)
     if (!POV_API_URL || !POV_SERVICE_TOKEN) console.log('POV Cooking is not configured: Food will show no meals.')
+    if (!FINANCE_API_URL) console.log('The finance app is not configured: the Finance tab will be empty.')
   })
 }

@@ -21,6 +21,8 @@ services:
     environment:
       # Through POV's web container (Caddy strips /api), so no shared Docker network is needed.
       POV_API_URL: http://host.docker.internal:8380/api
+      # The finance app, which answers to host.docker.internal with its password off. Read-only here.
+      FINANCE_API_URL: http://host.docker.internal:8340
     ports:
       - '127.0.0.1:8390:4177'
     volumes:

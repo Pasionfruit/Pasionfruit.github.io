@@ -71,8 +71,7 @@ export function ChoresSection({
         })}
       </ul>
 
-      <h3 className="tasks-subhead">Chore tasks</h3>
-      <LocalTaskList key={date} section="chores" store={store} date={date} today={today} placeholder="Add a one-off chore" />
+      <LocalTaskList key={date} section="chores" store={store} date={date} today={today} />
     </>
   )
 }

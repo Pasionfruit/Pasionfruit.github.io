@@ -115,33 +115,40 @@ afterEach(() => {
 })
 
 describe('type filters', () => {
-  it('shows all four sections and offers the filters in order, each with an icon', async () => {
+  it('offers the filters in order with an icon, and under All shows only sections that have something', async () => {
+    api.listLocalTasks.mockResolvedValue([task('w', { title: 'A work thing' }), task('e', { title: 'Odd job', section: 'etc' })])
     renderPage()
 
-    for (const name of ['Food', 'Training', 'Chores', 'Work']) {
-      expect(await screen.findByRole('region', { name })).toBeTruthy()
-    }
+    expect(await screen.findByRole('region', { name: 'Work' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'ETC' })).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Chores' })).toBeNull())
+    // Food stays because today's meal plan has a dish in it, and Training because it has a workout planned.
+    expect(screen.getByRole('region', { name: 'Food' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Training' })).toBeTruthy()
     const pills = within(screen.getByRole('group', { name: 'Filter by type' })).getAllByRole('button')
-    expect(pills.map((pill) => pill.textContent)).toEqual(['All', 'Training', 'Chores', 'Work', 'Food'])
+    expect(pills.map((pill) => pill.textContent)).toEqual(['All', 'Training', 'Chores', 'Work', 'Food', 'ETC'])
     expect(pills.every((pill) => pill.querySelector('svg'))).toBe(true)
     expect(pills[0].getAttribute('aria-pressed')).toBe('true')
   })
 
   it('narrows to one type and comes back with All', async () => {
     const user = userEvent.setup()
+    api.listLocalTasks.mockResolvedValue([task('w', { title: 'A work thing' }), task('c', { title: 'Sweep', section: 'chores' })])
     renderPage()
     await screen.findByRole('region', { name: 'Work' })
+    expect(screen.getByRole('region', { name: 'Chores' })).toBeTruthy()
 
-    await user.click(screen.getByRole('button', { name: 'Work' }))
+    await user.click(screen.getByRole('group', { name: 'Filter by type' }).querySelector('[title="Work"]') as HTMLElement)
 
     expect(screen.getByRole('region', { name: 'Work' })).toBeTruthy()
-    for (const name of ['Food', 'Training', 'Chores']) {
-      expect(screen.queryByRole('region', { name })).toBeNull()
-    }
-    expect(screen.getByRole('button', { name: 'Work' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.queryByRole('region', { name: 'Chores' })).toBeNull()
+
+    // A chosen type shows even when it is empty.
+    await user.click(screen.getByRole('group', { name: 'Filter by type' }).querySelector('[title="ETC"]') as HTMLElement)
+    expect(screen.getByRole('region', { name: 'ETC' })).toBeTruthy()
 
     await user.click(screen.getByRole('button', { name: 'All' }))
-    expect(screen.getByRole('region', { name: 'Food' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Chores' })).toBeTruthy()
   })
 
   it('filters the hourly plan too, hiding blocks of other types', async () => {
@@ -200,16 +207,34 @@ describe('today and tomorrow', () => {
   it('starts a task added on tomorrow due tomorrow, and a task added today undated', async () => {
     const user = userEvent.setup()
     renderPage()
-    await screen.findByRole('region', { name: 'Work' })
+    await user.click(await screen.findByRole('button', { name: 'Add task' }))
 
-    await user.type(within(region('Work')).getByLabelText('New work task'), 'Prep slides')
-    await user.click(within(region('Work')).getByRole('button', { name: 'Add' }))
+    await user.type(screen.getByLabelText('Task title'), 'Prep slides')
+    await user.click(within(screen.getByRole('form', { name: 'Add task' })).getByRole('button', { name: 'Add' }))
     expect(api.createLocalTask).toHaveBeenLastCalledWith({ title: 'Prep slides', section: 'work', due: '' })
 
     await user.click(screen.getByRole('button', { name: 'Tomorrow' }))
-    await user.type(within(region('Work')).getByLabelText('New work task'), 'Send recap')
-    await user.click(within(region('Work')).getByRole('button', { name: 'Add' }))
+    await user.click(screen.getByRole('button', { name: 'Add task' }))
+    await user.type(screen.getByLabelText('Task title'), 'Send recap')
+    await user.click(within(screen.getByRole('form', { name: 'Add task' })).getByRole('button', { name: 'Add' }))
     expect(api.createLocalTask).toHaveBeenLastCalledWith({ title: 'Send recap', section: 'work', due: TOMORROW })
+  })
+
+  it('has one Add task button that picks the type, starting from the active filter, ETC included', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('group', { name: 'Filter by type' }).then((group) => group.querySelector('[title="Chores"]') as HTMLElement))
+    expect(screen.getAllByRole('button', { name: 'Add task' })).toHaveLength(1)
+    expect(screen.queryByLabelText('New chores task')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Add task' }))
+    const types = within(screen.getByRole('group', { name: 'Task type' }))
+    expect(types.getByRole('button', { name: 'Chores' }).getAttribute('aria-pressed')).toBe('true')
+
+    await user.click(types.getByRole('button', { name: 'ETC' }))
+    await user.type(screen.getByLabelText('Task title'), 'Renew passport')
+    await user.click(within(screen.getByRole('form', { name: 'Add task' })).getByRole('button', { name: 'Add' }))
+    expect(api.createLocalTask).toHaveBeenLastCalledWith({ title: 'Renew passport', section: 'etc', due: '' })
   })
 })
 
@@ -268,7 +293,7 @@ describe('chores', () => {
     await user.click(screen.getByRole('button', { name: 'Mark Vacuum done' }))
 
     expect(choresApi.saveChore).toHaveBeenCalledWith('session-token', { ...vacuum, lastDone: localDayKey(new Date()) })
-    await waitFor(() => expect(within(region('Chores')).queryByText('Vacuum')).toBeNull())
+    await waitFor(() => expect(screen.queryByText('Vacuum')).toBeNull())
   })
 
   it('looks ahead to tomorrow without a way to tick anything off', async () => {
@@ -405,6 +430,6 @@ describe('when the tasks server is off', () => {
     expect(await within(region('Chores')).findByText('Vacuum')).toBeTruthy()
     expect(within(region('Hourly plan')).getByText(/tasks server is off/)).toBeTruthy()
     expect((within(region('Hourly plan')).getByRole('button', { name: 'Add block' }) as HTMLButtonElement).disabled).toBe(true)
-    expect((within(region('Work')).getByLabelText('New work task') as HTMLInputElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Add task' }) as HTMLButtonElement).disabled).toBe(true)
   })
 })

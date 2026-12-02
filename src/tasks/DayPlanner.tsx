@@ -14,7 +14,7 @@ import {
   toMinutes,
   toTime,
 } from './planner'
-import { SECTION_ICONS, SECTION_LABELS } from './sectionMeta'
+import { SECTION_ICONS, SECTION_LABELS, SECTION_ORDER } from './sectionMeta'
 import { matchesFilter, type TypeFilter } from './taskDay'
 import type { DayBlocks } from './useDayBlocks'
 import type { LocalTasksStore } from './useLocalTasks'
@@ -178,7 +178,7 @@ export function DayPlanner({
               aria-label="What to schedule"
             >
               <option value={CUSTOM}>Something else…</option>
-              {(['food', 'training', 'chores', 'work'] as const).map((section) => {
+              {SECTION_ORDER.map((section) => {
                 const group = open.filter((suggestion) => suggestion.section === section)
                 return group.length ? (
                   <optgroup key={section} label={SECTION_LABELS[section]}>
@@ -215,7 +215,7 @@ export function DayPlanner({
                   onChange={(event) => setCustomSection(event.target.value as TaskSection | '')}
                 >
                   <option value="">None</option>
-                  {(['food', 'training', 'chores', 'work'] as const).map((section) => (
+                  {SECTION_ORDER.map((section) => (
                     <option key={section} value={section}>
                       {SECTION_LABELS[section]}
                     </option>

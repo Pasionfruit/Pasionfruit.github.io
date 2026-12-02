@@ -7,7 +7,7 @@
 const BASE_URL =
   (import.meta.env.VITE_TASKS_API_URL as string | undefined)?.trim().replace(/\/+$/, '') || 'http://127.0.0.1:4177'
 
-export const TASK_SECTIONS = ['food', 'training', 'chores', 'work'] as const
+export const TASK_SECTIONS = ['food', 'training', 'chores', 'work', 'etc'] as const
 export type TaskSection = (typeof TASK_SECTIONS)[number]
 
 export type LocalTask = {
@@ -38,7 +38,7 @@ export class TasksServerOffline extends Error {
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response
   try {
     response = await fetch(`${BASE_URL}${path}`, {

@@ -14,7 +14,7 @@ import {
   ChevronDown,
   ExternalLink,
   HeartPulse,
-  Dumbbell,
+  Wallet,
   Newspaper,
   ListChecks,
   Pencil,
@@ -82,7 +82,7 @@ import { AceLauncher } from './admin/ace/AceLauncher'
 import { GarminWellnessCard } from './admin/GarminCards'
 import { NewsDashboard } from './admin/news/NewsDashboard'
 import { CiaraDashboard } from './admin/ciara/CiaraDashboard'
-import { ProgressCard } from './progress/ProgressCard'
+import { FinancePage } from './finance/FinancePage'
 import { WorkoutText } from './training/WorkoutText'
 import {
   describeGarminActivity,
@@ -275,7 +275,7 @@ function App() {
           <Route path="admin" element={<AdminGate isAdmin={isAdmin} />}>
             {/* Tasks is where an admin starts, so the old hub lands there. */}
             <Route index element={<Navigate replace to="/admin/tasks" />} />
-            <Route path="health" element={<AdminHealthPage googleIdToken={googleIdToken} />} />
+            <Route path="health" element={<AdminHealthPage profile={profile} googleIdToken={googleIdToken} />} />
             <Route path="projects" element={<Navigate replace to="/admin/health" />} />
             <Route path="boredom" element={<Navigate replace to="/admin/health" />} />
             <Route path="tasks" element={<AdminTasksPage googleIdToken={googleIdToken} />} />
@@ -283,10 +283,8 @@ function App() {
               path="calendar"
               element={<AdminCalendarPage profile={profile} googleIdToken={googleIdToken} />}
             />
-            <Route
-              path="training"
-              element={<AdminTrainingPage profile={profile} googleIdToken={googleIdToken} />}
-            />
+            <Route path="training" element={<Navigate replace to="/admin/health" />} />
+            <Route path="finance" element={<FinancePage />} />
             {/* The Journal page is gone. */}
             <Route path="personal" element={<Navigate replace to="/admin/tasks" />} />
             <Route path="journal" element={<Navigate replace to="/admin/tasks" />} />
@@ -314,8 +312,8 @@ function App() {
 
           {/* Sections that moved or were retired. Finance, Work and System are
               gone entirely; their old URLs fall through to the catch-all. */}
-          <Route path="training" element={<Navigate replace to="/admin/training" />} />
-          <Route path="training/*" element={<Navigate replace to="/admin/training" />} />
+          <Route path="training" element={<Navigate replace to="/admin/health" />} />
+          <Route path="training/*" element={<Navigate replace to="/admin/health" />} />
           <Route path="mrpasionfruit" element={<Navigate replace to="/" />} />
           <Route path="mrpasionfruit/*" element={<Navigate replace to="/" />} />
           <Route path="cooking" element={<Navigate replace to="/#personal-sites" />} />
@@ -343,11 +341,13 @@ function AdminGate({ isAdmin }: { isAdmin: boolean }) {
 }
 
 /**
- * What the admin sees at `/admin/health`: the verse of the day, daily wellness and the
- * Progress tracker. Tasks and calendar are their own pages (see
+ * What the admin sees at `/admin/health`: the verse of the day, daily wellness, the
+ * next-event countdown, the training data and the training log. Tasks and calendar are their own pages (see
  * AdminBarePage). Ace is not a card here — it floats over every admin page (see AceLauncher).
  */
-function AdminHealthPage({ googleIdToken }: { googleIdToken: string }) {
+function AdminHealthPage({ profile, googleIdToken }: { profile: UserProfile; googleIdToken: string }) {
+  const canWrite = profile === 'admin' && getGoogleTokenEmail(googleIdToken) === TODOIST_EDITOR_EMAIL
+
   return (
     /*
      * This page renders its own shell rather than going through AdminPage,
@@ -360,7 +360,9 @@ function AdminHealthPage({ googleIdToken }: { googleIdToken: string }) {
     >
       <VerseOfTheDayCard title="Verse of the day" />
       <GarminWellnessCard title="Daily wellness" />
-      <ProgressCard title="Progress" idToken={googleIdToken} />
+      <NextEventCountdownCard title="Next Event Countdown" canWrite={canWrite} idToken={googleIdToken} />
+      <TrainingDataCard title="Training" />
+      <TrainingLogCard title="Training Log" />
     </div>
   )
 }
@@ -404,23 +406,6 @@ function AdminCalendarPage({ profile, googleIdToken }: { profile: UserProfile; g
   )
 }
 
-/**
- * Training: the next event, the training data and the
- * training log (what used to be spread across /training, /training/records and
- * /training/data).
- */
-function AdminTrainingPage({ profile, googleIdToken }: { profile: UserProfile; googleIdToken: string }) {
-  const canWrite = profile === 'admin' && getGoogleTokenEmail(googleIdToken) === TODOIST_EDITOR_EMAIL
-
-  return (
-    <AdminPage meta={adminDashboardsById.training}>
-      <NextEventCountdownCard title="Next Event Countdown" canWrite={canWrite} idToken={googleIdToken} />
-      <TrainingDataCard title="Training" />
-      <TrainingLogCard title="Training Log" />
-    </AdminPage>
-  )
-}
-
 /** The headlines: local, city, national, international and tech. */
 function AdminNewsPage({ googleIdToken }: { googleIdToken: string }) {
   return (
@@ -436,7 +421,7 @@ const ADMIN_NAV_ICONS: Record<AdminIconId, LucideIcon> = {
   health: HeartPulse,
   tasks: ListChecks,
   calendar: CalendarDays,
-  training: Dumbbell,
+  finance: Wallet,
   news: Newspaper,
 }
 

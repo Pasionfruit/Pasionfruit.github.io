@@ -50,14 +50,12 @@ export function FoodSection({
         ))}
       </ul>
 
-      <h3 className="tasks-subhead">Food tasks</h3>
       <LocalTaskList
         key={date}
         section="food"
         store={store}
         date={date}
         today={today}
-        placeholder="Add a food task, like groceries"
       />
     </>
   )

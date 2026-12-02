@@ -1,0 +1,100 @@
+import { useState } from 'react'
+import { Plus, X } from 'lucide-react'
+import type { TaskSection } from '../data/localTasks/client'
+import { SECTION_ICONS, SECTION_LABELS, SECTION_ORDER } from './sectionMeta'
+import type { LocalTasksStore } from './useLocalTasks'
+
+/**
+ * The one way to add a task: a button that opens a small form with a title, a
+ * due date and the type. The type starts as the filter on screen (work under
+ * All); a task added while viewing tomorrow starts due tomorrow.
+ */
+export function AddLocalTaskForm({
+  store,
+  defaultSection,
+  defaultDue,
+}: {
+  store: LocalTasksStore
+  defaultSection: TaskSection
+  defaultDue: string
+}) {
+  const [isOpen, setIsOpen] = useState(false)
+  const [title, setTitle] = useState('')
+  const [section, setSection] = useState<TaskSection>(defaultSection)
+  const [due, setDue] = useState(defaultDue)
+  const [isAdding, setIsAdding] = useState(false)
+
+  function open() {
+    setSection(defaultSection)
+    setDue(defaultDue)
+    setTitle('')
+    setIsOpen(true)
+  }
+
+  async function submit() {
+    const trimmed = title.trim()
+    if (!trimmed || isAdding) return
+    setIsAdding(true)
+    const added = await store.add({ title: trimmed, section, due })
+    setIsAdding(false)
+    if (added) setIsOpen(false)
+  }
+
+  if (!isOpen) {
+    return (
+      <button type="button" className="task-btn is-primary tasks-add-open" disabled={store.offline} onClick={open}>
+        <Plus size={14} aria-hidden="true" /> Add task
+      </button>
+    )
+  }
+
+  return (
+    <form
+      className="tasks-add-form"
+      aria-label="Add task"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void submit()
+      }}
+    >
+      <input
+        className="task-input"
+        value={title}
+        placeholder="What needs doing?"
+        aria-label="Task title"
+        autoFocus
+        onChange={(event) => setTitle(event.target.value)}
+      />
+      <div className="tasks-filters" role="group" aria-label="Task type">
+        {SECTION_ORDER.map((id) => {
+          const Icon = SECTION_ICONS[id]
+          return (
+            <button
+              key={id}
+              type="button"
+              className={`tasks-filter${section === id ? ' is-active' : ''}`}
+              aria-pressed={section === id}
+              onClick={() => setSection(id)}
+            >
+              <Icon size={15} aria-hidden="true" />
+              <span>{SECTION_LABELS[id]}</span>
+            </button>
+          )
+        })}
+      </div>
+      <input
+        className="task-input"
+        type="date"
+        value={due}
+        aria-label="Due date"
+        onChange={(event) => setDue(event.target.value)}
+      />
+      <button type="submit" className="task-btn is-primary" disabled={isAdding || !title.trim()}>
+        Add
+      </button>
+      <button type="button" className="task-btn" aria-label="Cancel" onClick={() => setIsOpen(false)}>
+        <X size={14} aria-hidden="true" />
+      </button>
+    </form>
+  )
+}

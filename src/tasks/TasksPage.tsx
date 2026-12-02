@@ -5,8 +5,10 @@ import { FoodSection } from './sections/FoodSection'
 import { TrainingSection } from './sections/TrainingSection'
 import { ChoresSection } from './sections/ChoresSection'
 import { WorkSection } from './sections/WorkSection'
-import { FILTERS, SECTION_ICONS, SECTION_LABELS } from './sectionMeta'
-import { matchesFilter, openTasksFor, type TypeFilter } from './taskDay'
+import { EtcSection } from './sections/EtcSection'
+import { AddLocalTaskForm } from './AddLocalTaskForm'
+import { FILTERS, SECTION_ICONS, SECTION_LABELS, SECTION_ORDER } from './sectionMeta'
+import { doneTasksFor, openTasksFor, type TypeFilter } from './taskDay'
 import { useDayBlocks } from './useDayBlocks'
 import { useChores, useMeals, useTraining, workoutTitle } from './useDayData'
 import { useLocalTasks } from './useLocalTasks'
@@ -34,7 +36,7 @@ function Section({ section, count, children }: { section: TaskSection; count: nu
 }
 
 /**
- * The day in four sections (Food, Training, Chores, Work), filterable by type,
+ * The day in five sections (Food, Training, Chores, Work, ETC), filterable by type,
  * for today or tomorrow, with an hourly plan underneath. Food comes from the
  * POV Cooking meal plan, Training from the Training tab's plan plus what was
  * recorded (Garmin, Hevy), Chores from the recurring-chore list; each also
@@ -67,12 +69,13 @@ export function TasksPage({ idToken = '' }: { idToken?: string }) {
     training: openCount('training') + training.slots.filter((slot) => !slot.activity).length,
     chores: openCount('chores') + dueChores.length,
     work: openCount('work'),
+    etc: openCount('etc'),
   }
 
   // Everything the day holds that could be given a time, for the planner's picker.
   const suggestions: PlanSuggestion[] = useMemo(() => {
     const items: PlanSuggestion[] = []
-    for (const section of ['food', 'training', 'chores', 'work'] as const) {
+    for (const section of SECTION_ORDER) {
       for (const task of openTasksFor(store.tasks, section, date, today)) {
         items.push({ key: `task:${task.id}`, title: task.title, section, taskId: task.id })
       }
@@ -98,7 +101,21 @@ export function TasksPage({ idToken = '' }: { idToken?: string }) {
     void store.refresh()
   }
 
-  const shown = (section: TaskSection) => matchesFilter(filter, section)
+  // A chosen type always shows. Under All, a type with nothing in it stays out of the way.
+  const busy: Record<TaskSection, boolean> = {
+    food: food.isLoading || Boolean(online && food.error),
+    training: training.isLoading || Boolean(training.error) || training.unplanned.length > 0,
+    chores: chores.isLoading || Boolean(chores.error),
+    work: false,
+    etc: false,
+  }
+  const shown = (section: TaskSection) =>
+    filter === section ||
+    (filter === 'all' &&
+      (counts[section] > 0 ||
+        busy[section] ||
+        doneTasksFor(store.tasks, section, date, today).length > 0))
+  const nothingShown = filter === 'all' && !SECTION_ORDER.some(shown) && !store.isLoading
 
   return (
     <div className="tasks-page tasks-embedded">
@@ -145,6 +162,12 @@ export function TasksPage({ idToken = '' }: { idToken?: string }) {
             <RotateCcw size={14} aria-hidden="true" />
           </button>
         </div>
+        <AddLocalTaskForm
+          key={`${filter}:${date}`}
+          store={store}
+          defaultSection={filter === 'all' ? 'work' : filter}
+          defaultDue={day === 'today' ? '' : date}
+        />
       </div>
 
       <p className="tasks-dayline">{formatDayLabel(date)}</p>
@@ -161,6 +184,9 @@ export function TasksPage({ idToken = '' }: { idToken?: string }) {
       ) : null}
 
       <div className="tasks-view">
+        {nothingShown ? (
+          <p className="tasks-empty">{day === 'today' ? 'Nothing planned for today.' : 'Nothing planned for tomorrow.'}</p>
+        ) : null}
         {shown('food') ? (
           <Section section="food" count={counts.food}>
             <FoodSection
@@ -202,6 +228,11 @@ export function TasksPage({ idToken = '' }: { idToken?: string }) {
         {shown('work') ? (
           <Section section="work" count={counts.work}>
             <WorkSection store={store} date={date} today={today} />
+          </Section>
+        ) : null}
+        {shown('etc') ? (
+          <Section section="etc" count={counts.etc}>
+            <EtcSection store={store} date={date} today={today} />
           </Section>
         ) : null}
 

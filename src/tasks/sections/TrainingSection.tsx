@@ -84,14 +84,12 @@ export function TrainingSection({
         <p className="sheets-meta">Checked off from Garmin (syncs at 9 AM and 9 PM) and Apple Health.</p>
       ) : null}
 
-      <h3 className="tasks-subhead">Training tasks</h3>
       <LocalTaskList
         key={date}
         section="training"
         store={store}
         date={date}
         today={today}
-        placeholder="Add a training task, like book a session"
       />
     </>
   )

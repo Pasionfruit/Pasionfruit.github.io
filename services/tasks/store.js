@@ -11,7 +11,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
-export const SECTIONS = ['food', 'training', 'chores', 'work']
+export const SECTIONS = ['food', 'training', 'chores', 'work', 'etc']
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const MAX_TITLE = 300

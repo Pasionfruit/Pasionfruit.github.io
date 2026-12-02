@@ -31,17 +31,17 @@ hamburger menu. The top bar becomes an icon nav and `/` lands on Tasks.
 | Nav item | Route | Contents |
 | --- | --- | --- |
 | Calendar | `/admin/calendar` | The month and week ahead, with the weather. Opens on today with its events, meals and tasks showing; the day's tasks have the same add, edit, complete and delete controls as Upcoming on the task manager |
-| Health | `/admin/health` | Verse of the day, daily wellness (collapsed by default, A–F health grade and trends), then **Progress**: the 90-day Progress tracker starting 2026-11-16 (Today check-in, with extras folded away, private Skin photo timeline (front, left and right face shots, plus the back) shot through a live camera with the same outline every time so the photos line up, where a local vision model on the Ace host circles acne and scars for you to verify, with side-by-side comparison, Training from Garmin/Apple data with RPE and pace-at-heart-rate, Content pipeline, and Insights with 30/60/90-day averages and cautious correlations; data in the db Worker's `progress_*` tables, apply `workers/db/progress.sql`), and a decision maker (your own options on a slot-machine reel, kept on the device) |
+| Health | `/admin/health` | Verse of the day, daily wellness (collapsed by default, A–F health grade and trends), the next event countdown, then the Training card (Garmin and Apple Health/Hevy workouts, with a link to the weekly reset) and the Training Log |
 | Tasks | `/admin/tasks` | Food, Training, Chores and Work for today or tomorrow, filterable by type, with an hourly plan underneath (see below). The page an admin starts on |
-| Training | `/admin/training` | The next event countdown on top, then Garmin and Apple Health (Hevy) workouts, and the training log. The Training card links the weekly reset |
+| Finance | `/admin/finance` | A very high-level money glance from the finance app on the homelab: net worth, cash, investments, debt, spending against usual, income, and what is due soon. Numbers are hidden until you tap Show numbers |
 | News | `/admin/news` | Local, City, Nation, International and Tech headlines, with a digest and Ask Ace on each article; WW + TG (time together since 11:00 PM, Nov 19 2022, sticky notes and a photo timeline) below |
 
-`/` and `/admin` redirect an admin to Tasks. `/admin/journal` and `/admin/personal` (the removed Journal page) also land on Tasks. `/training` redirects to Training, `/admin/overview` to News, the retired Projects, Content and Boredom URLs (`/admin/projects`, `/admin/content`, `/admin/boredom`) to Health, `/tasks` to Tasks, and `/admin/ciara` to News. The
-Finance, Work and System dashboards were removed; their old URLs land on Tasks.
+`/` and `/admin` redirect an admin to Tasks. `/admin/journal` and `/admin/personal` (the removed Journal page) also land on Tasks. `/training` and `/admin/training` redirect to Health, `/admin/overview` to News, the retired Projects, Content and Boredom URLs (`/admin/projects`, `/admin/content`, `/admin/boredom`) to Health, `/tasks` to Tasks, and `/admin/ciara` to News. The
+Work and System dashboards were removed; their old URLs land on Tasks.
 
 Tasks and Calendar are modular pages: each holds one module with no page
 title and no card frame (`AdminBarePage`). `/weekly-reset` is linked from the
-Training card on the Training page.
+Training card on the Health page.
 
 `/weekly-reset` edits the workouts for today and the six days after it.
 **Paste plan**, beside the edit pencil, opens the editor and accepts Markdown
@@ -394,16 +394,18 @@ configures a proxy in `vite.config.ts` rather than being read in the browser.
 
 ## Tasks page and its local server
 
-The Tasks tab has four sections, **Food**, **Training**, **Chores** and **Work**,
+The Tasks tab has five types, **Food**, **Training**, **Chores**, **Work** and **ETC**,
 for today or tomorrow. Pills with an icon filter it to one type (All, Training,
-Chores, Work, Food); the filter also narrows the hourly plan.
+Chores, Work, Food, ETC); the filter also narrows the hourly plan. Under All, a type with
+nothing in it stays out of the way. One **Add task** button adds a task of any type: it
+starts on the type being filtered (Work under All) and, on Tomorrow, due tomorrow.
 
 - **Food** shows the day's meals from the POV Cooking meal plan.
 - **Training** shows the day's workouts from the Training tab, checked off by
   whatever was recorded: Garmin, and Hevy through Apple Health. Tomorrow is the plan alone.
 - **Chores** shows the recurring chores that are due (tomorrow is a look ahead; ticking
   stamps today).
-- **Work** is tasks only. Food, Training and Chores also take one-off tasks of their own.
+- **Work** and **ETC** (whatever fits nowhere else) are tasks only. Food, Training and Chores also hold one-off tasks of their own.
 - Today shows tasks due today, overdue, or undated; Tomorrow shows what is due tomorrow.
 
 **Hourly plan.** Under the sections, a timeline (6 AM to 10 PM, wider if a block needs it).
@@ -431,6 +433,9 @@ npm run tasks:server                                 # http://127.0.0.1:4177
   variable `VITE_TASKS_API_URL` for the deployed site. Without it the site calls
   `http://127.0.0.1:4177`, which is `npm run tasks:server` on the same PC (a phone cannot reach that).
 - Tasks and blocks are two JSON files (`tasks.json`, `blocks.json`) in the data volume.
+- The Finance tab reads `GET /finance/summary`, which fetches the finance app's `/api/overview`
+  (`FINANCE_API_URL`, `http://host.docker.internal:8340` in the compose file) server to server and
+  passes on only a trimmed summary: no accounts, transactions, history or error text. Read-only.
 - If the server is off the page says so; Training and Chores still load, the plan is disabled.
 - The home dashboard cards and the calendar still read Todoist.
 

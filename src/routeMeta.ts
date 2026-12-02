@@ -41,9 +41,9 @@ const ROUTE_META: Record<string, RouteMeta> = {
     ads: false,
     index: false,
   },
-  '/admin/training': {
-    title: `Training — ${SITE_NAME}`,
-    description: 'Private training and health data dashboard.',
+  '/admin/finance': {
+    title: `Finance — ${SITE_NAME}`,
+    description: 'Private high-level finance summary.',
     ads: false,
     index: false,
   },

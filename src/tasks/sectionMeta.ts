@@ -1,4 +1,4 @@
-import { Briefcase, Brush, Dumbbell, LayoutGrid, Utensils, type LucideIcon } from 'lucide-react'
+import { Briefcase, Brush, Dumbbell, LayoutGrid, Shapes, Utensils, type LucideIcon } from 'lucide-react'
 import type { TaskSection } from '../data/localTasks/client'
 import type { TypeFilter } from './taskDay'
 
@@ -7,6 +7,7 @@ export const SECTION_LABELS: Record<TaskSection, string> = {
   training: 'Training',
   chores: 'Chores',
   work: 'Work',
+  etc: 'ETC',
 }
 
 export const SECTION_ICONS: Record<TaskSection, LucideIcon> = {
@@ -14,7 +15,11 @@ export const SECTION_ICONS: Record<TaskSection, LucideIcon> = {
   training: Dumbbell,
   chores: Brush,
   work: Briefcase,
+  etc: Shapes,
 }
+
+/** The types in the order they are shown and offered. */
+export const SECTION_ORDER: TaskSection[] = ['food', 'training', 'chores', 'work', 'etc']
 
 /** The filter pills, in the order they are offered. */
 export const FILTERS: { id: TypeFilter; label: string; icon: LucideIcon }[] = [
@@ -23,4 +28,5 @@ export const FILTERS: { id: TypeFilter; label: string; icon: LucideIcon }[] = [
   { id: 'chores', label: SECTION_LABELS.chores, icon: SECTION_ICONS.chores },
   { id: 'work', label: SECTION_LABELS.work, icon: SECTION_ICONS.work },
   { id: 'food', label: SECTION_LABELS.food, icon: SECTION_ICONS.food },
+  { id: 'etc', label: SECTION_LABELS.etc, icon: SECTION_ICONS.etc },
 ]
