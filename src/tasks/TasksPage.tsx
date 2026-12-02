@@ -162,12 +162,6 @@ export function TasksPage({ idToken = '' }: { idToken?: string }) {
             <RotateCcw size={14} aria-hidden="true" />
           </button>
         </div>
-        <AddLocalTaskForm
-          key={`${filter}:${date}`}
-          store={store}
-          defaultSection={filter === 'all' ? 'work' : filter}
-          defaultDue={day === 'today' ? '' : date}
-        />
       </div>
 
       <p className="tasks-dayline">{formatDayLabel(date)}</p>
@@ -235,6 +229,13 @@ export function TasksPage({ idToken = '' }: { idToken?: string }) {
             <EtcSection store={store} date={date} today={today} />
           </Section>
         ) : null}
+
+        <AddLocalTaskForm
+          key={`${filter}:${date}`}
+          store={store}
+          defaultSection={filter === 'all' ? 'work' : filter}
+          defaultDue={day === 'today' ? '' : date}
+        />
 
         <DayPlanner
           key={date}

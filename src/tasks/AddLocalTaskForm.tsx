@@ -42,8 +42,9 @@ export function AddLocalTaskForm({
 
   if (!isOpen) {
     return (
-      <button type="button" className="task-btn is-primary tasks-add-open" disabled={store.offline} onClick={open}>
-        <Plus size={14} aria-hidden="true" /> Add task
+      <button type="button" className="tasks-add-open" disabled={store.offline} onClick={open}>
+        <Plus size={18} aria-hidden="true" />
+        <span>Add task</span>
       </button>
     )
   }
