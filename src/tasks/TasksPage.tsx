@@ -183,7 +183,7 @@ export function TasksPage({ idToken = '' }: { idToken?: string }) {
         </p>
       ) : null}
 
-      <div className="tasks-view">
+      <div className={`tasks-view${filter === 'all' ? ' is-flat' : ''}`}>
         {nothingShown ? (
           <p className="tasks-empty">{day === 'today' ? 'Nothing planned for today.' : 'Nothing planned for tomorrow.'}</p>
         ) : null}

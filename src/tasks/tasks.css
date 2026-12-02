@@ -1328,3 +1328,59 @@ span.task-check::before {
 .tasks-add-form > input:not([type]) {
   flex: 1 1 14rem;
 }
+
+/* Under All the types are quiet labels on one continuous list, not separate sections. */
+.tasks-view.is-flat {
+  gap: 0.9rem;
+}
+
+.tasks-view.is-flat .tasks-group {
+  gap: 0.3rem;
+}
+
+.tasks-view.is-flat .tasks-group-header {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.tasks-view.is-flat .tasks-group-header h2 {
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.tasks-view.is-flat .tasks-group-header h2 svg {
+  width: 12px;
+  height: 12px;
+}
+
+.tasks-view.is-flat .tasks-subhead {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* On a phone: Add task and Today/Tomorrow share the top row (day toggle at the right), filters below. */
+@media (max-width: 560px) {
+  .tasks-toolbar .tasks-add-open {
+    order: 1;
+  }
+
+  .tasks-toolbar .tasks-day-toggle {
+    order: 2;
+    margin-left: auto;
+  }
+
+  .tasks-toolbar .tasks-filters {
+    order: 3;
+    flex: 1 0 100%;
+  }
+
+  .tasks-toolbar .tasks-add-form {
+    order: 4;
+    flex: 1 0 100%;
+  }
+}
