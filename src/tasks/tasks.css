@@ -975,3 +975,63 @@
   opacity: 0.5;
   cursor: default;
 }
+
+/* ── Sectioned day view (Food, Training, Chores, Work) ── */
+
+.tasks-subhead {
+  margin: 0.6rem 0 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.task-row.is-done .task-title {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.task-check.is-done {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.task-check.is-done::after {
+  opacity: 1;
+}
+
+/* A passive check (training slots): shows state, takes no clicks. */
+span.task-check {
+  cursor: default;
+}
+
+span.task-check::before {
+  display: none;
+}
+
+.task-done-fold {
+  margin-top: 0.4rem;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.task-done-fold summary {
+  cursor: pointer;
+  padding: 0.3rem 0.5rem;
+}
+
+/* One line: name grows, date and button keep their size; wraps on a phone. */
+.task-add-form.is-inline-add {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.task-add-form.is-inline-add .task-input:first-child {
+  flex: 1 1 12rem;
+}
+
+.task-add-form.is-inline-add .task-input[type='date'] {
+  flex: 0 0 auto;
+}

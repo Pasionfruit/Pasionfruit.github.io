@@ -1,0 +1,149 @@
+/**
+ * The Tasks page's local server. Run it on the desktop: `npm run tasks:server`.
+ *
+ * It owns two things. The task list (a JSON file next to this script, see
+ * store.js), and a proxy for "what am I cooking today", which it reads from the
+ * POV Cooking API with a service token that therefore never reaches the site's
+ * public bundle.
+ *
+ * There is no login. The server is reachable only on this machine and over the
+ * tailnet (Tailscale sidecar), and that is the gate. What a tailnet device could
+ * still do is a *website* in its browser sending writes here, since CORS limits
+ * reading a response, not sending the request; so any request that carries an
+ * Origin outside ALLOWED_ORIGINS is refused. Requests with no Origin (curl,
+ * scripts) pass: they are not a browser acting for some other site.
+ *
+ * No dependencies: node:http and the Node 24 globals are enough.
+ */
+
+import { createServer } from 'node:http'
+import { fileURLToPath } from 'node:url'
+import { dirname, join, resolve } from 'node:path'
+
+import { createTask, deleteTask, readTasks, TaskInputError, updateTask } from './store.js'
+
+const here = dirname(fileURLToPath(import.meta.url))
+
+try {
+  process.loadEnvFile(join(here, '.env'))
+} catch {
+  // No .env: every setting below has a default or is reported when it is needed.
+}
+
+const PORT = Number(process.env.PORT ?? 4177)
+// Loopback only unless told otherwise: a phone reaches this through a tunnel or Tailscale, which set HOST.
+const HOST = process.env.HOST ?? '127.0.0.1'
+const DATA_FILE = resolve(process.env.TASKS_FILE ?? join(here, 'data', 'tasks.json'))
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? 'https://abepasion.com,http://localhost:5173')
+  .split(',')
+  .map((value) => value.trim().replace(/\/+$/, ''))
+  .filter(Boolean)
+const POV_API_URL = (process.env.POV_API_URL ?? '').trim().replace(/\/+$/, '')
+const POV_SERVICE_TOKEN = process.env.POV_SERVICE_TOKEN ?? ''
+
+function corsHeaders(request) {
+  const origin = request.headers.origin ?? ''
+  const headers = {
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+    'Access-Control-Max-Age': '86400',
+    // Chrome asks before a public https page may reach a private address (this machine).
+    'Access-Control-Allow-Private-Network': 'true',
+    Vary: 'Origin',
+  }
+  if (ALLOWED_ORIGINS.includes(origin)) headers['Access-Control-Allow-Origin'] = origin
+  return headers
+}
+
+function send(request, response, status, payload) {
+  response.writeHead(status, { 'Content-Type': 'application/json', ...corsHeaders(request) })
+  response.end(status === 204 ? undefined : JSON.stringify(payload))
+}
+
+async function readBody(request) {
+  let size = 0
+  const chunks = []
+  for await (const chunk of request) {
+    size += chunk.length
+    if (size > 64 * 1024) throw new TaskInputError('Request body is too large.')
+    chunks.push(chunk)
+  }
+  if (!chunks.length) return {}
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  } catch {
+    throw new TaskInputError('Request body is not valid JSON.')
+  }
+}
+
+async function todaysMeals(date) {
+  if (!POV_API_URL || !POV_SERVICE_TOKEN) {
+    return { status: 503, payload: { error: 'POV Cooking is not configured (POV_API_URL, POV_SERVICE_TOKEN).' } }
+  }
+  const query = /^\d{4}-\d{2}-\d{2}$/.test(date) ? `?date=${date}` : ''
+  let upstream
+  try {
+    upstream = await fetch(`${POV_API_URL}/service/meal-plan/day${query}`, {
+      headers: { Authorization: `Bearer ${POV_SERVICE_TOKEN}` },
+      signal: AbortSignal.timeout(8000),
+    })
+  } catch {
+    return { status: 502, payload: { error: 'Could not reach POV Cooking.' } }
+  }
+  if (!upstream.ok) return { status: 502, payload: { error: `POV Cooking answered ${upstream.status}.` } }
+  return { status: 200, payload: await upstream.json() }
+}
+
+export async function handle(request, response) {
+  if (request.method === 'OPTIONS') return send(request, response, 204)
+
+  const url = new URL(request.url ?? '/', 'http://local')
+  const path = url.pathname.replace(/\/+$/, '') || '/'
+
+  // Unauthenticated, and says nothing: lets the site tell "server is off" from "signed out".
+  if (path === '/health') return send(request, response, 200, { ok: true })
+
+  const origin = request.headers.origin
+  if (origin && !ALLOWED_ORIGINS.includes(origin.replace(/\/+$/, ''))) {
+    return send(request, response, 403, { error: 'Origin not allowed.' })
+  }
+
+  try {
+    if (path === '/tasks' && request.method === 'GET') {
+      return send(request, response, 200, { tasks: readTasks(DATA_FILE) })
+    }
+    if (path === '/tasks' && request.method === 'POST') {
+      return send(request, response, 201, { task: createTask(DATA_FILE, await readBody(request)) })
+    }
+
+    const match = /^\/tasks\/([\w-]+)$/.exec(path)
+    if (match && request.method === 'PATCH') {
+      const task = updateTask(DATA_FILE, match[1], await readBody(request))
+      return task ? send(request, response, 200, { task }) : send(request, response, 404, { error: 'No such task.' })
+    }
+    if (match && request.method === 'DELETE') {
+      return deleteTask(DATA_FILE, match[1])
+        ? send(request, response, 204)
+        : send(request, response, 404, { error: 'No such task.' })
+    }
+
+    if (path === '/food/today' && request.method === 'GET') {
+      const { status, payload } = await todaysMeals(url.searchParams.get('date') ?? '')
+      return send(request, response, status, payload)
+    }
+
+    return send(request, response, 404, { error: 'Not found.' })
+  } catch (error) {
+    if (error instanceof TaskInputError) return send(request, response, 400, { error: error.message })
+    console.error(error)
+    return send(request, response, 500, { error: error instanceof Error ? error.message : 'Server error.' })
+  }
+}
+
+// Start only when run directly, so the handler can be imported by a test without opening a port.
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  createServer((request, response) => void handle(request, response)).listen(PORT, HOST, () => {
+    console.log(`Tasks server on http://${HOST}:${PORT} — tasks in ${DATA_FILE}`)
+    if (!POV_API_URL || !POV_SERVICE_TOKEN) console.log('POV Cooking is not configured: Food will show no meals.')
+  })
+}

@@ -38,3 +38,6 @@ scripts/health-ingestion/config.env
 # Python
 __pycache__/
 *.pyc
+
+# Local Tasks server data (services/tasks)
+services/tasks/data/

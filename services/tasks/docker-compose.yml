@@ -1,0 +1,30 @@
+# The Tasks server on the homelab PC (the same machine as POV Cooking).
+#
+#   https://tasks.<tailnet>.ts.net  - from your devices on Tailscale (sidecar `tasks` in
+#                                     D:\homelab\docker\tailscale, which proxies to the port below)
+#   http://127.0.0.1:8390           - on this PC
+#
+# Bound to 127.0.0.1 so nothing on the LAN reaches it. Secrets and settings: services/tasks/.env
+# (gitignored, see .env.example). Tasks live in the named volume tasks-data.
+#
+# Run from the repo root:  docker compose -f services/tasks/docker-compose.yml up -d --build
+
+name: tasks
+
+services:
+  tasks:
+    container_name: tasks-server
+    build: { context: ../.., dockerfile: services/tasks/Dockerfile }
+    image: tasks-server:local
+    restart: always
+    env_file: .env
+    environment:
+      # Through POV's web container (Caddy strips /api), so no shared Docker network is needed.
+      POV_API_URL: http://host.docker.internal:8380/api
+    ports:
+      - '127.0.0.1:8390:4177'
+    volumes:
+      - tasks-data:/data
+
+volumes:
+  tasks-data:

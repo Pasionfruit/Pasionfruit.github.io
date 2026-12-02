@@ -393,6 +393,34 @@ the source. `.env` is gitignored.
 Only `VITE_TODOIST_API_TOKEN` needs a dev-server restart to take effect — it
 configures a proxy in `vite.config.ts` rather than being read in the browser.
 
+## Tasks page and its local server
+
+`/tasks` has four sections. **Food** shows today's meals from the POV Cooking
+meal plan; **Training** shows today's workouts from the Training tab, checked
+off by Garmin; **Chores** shows the recurring chores that are due; **Work** is
+tasks only. Food, Training and Chores also take one-off tasks of their own.
+
+Those one-off tasks are not in Todoist. They live in `services/tasks/data/tasks.json`
+on the desktop, served by a small dependency-free Node server:
+
+```bash
+cp services/tasks/.env.example services/tasks/.env   # then fill it in
+npm run tasks:server                                 # http://127.0.0.1:4177
+```
+
+- There is no login on this server: it is reachable only on the homelab PC and over
+  the tailnet, and that is the gate. It refuses any browser request whose `Origin`
+  is not in `ALLOWED_ORIGINS`, so a random website cannot write to it.
+- Today's meals come from the POV Cooking API's `GET /service/meal-plan/day`,
+  which needs `SERVICE_TOKEN` set on that API and the same value here as
+  `POV_SERVICE_TOKEN`. The token stays on the desktop and never enters the bundle.
+- It runs in Docker on the homelab PC (`docker compose -f services/tasks/docker-compose.yml up -d --build`),
+  behind the `ts-tasks` Tailscale sidecar at `https://tasks.<tailnet>.ts.net`; set that as the repo
+  variable `VITE_TASKS_API_URL` for the deployed site. Without it the site calls
+  `http://127.0.0.1:4177`, which is `npm run tasks:server` on the same PC (a phone cannot reach that).
+- If the server is off the page says so; Training and Chores still load.
+- The home dashboard cards and the calendar still read Todoist.
+
 ## Journal
 
 Past entries sit behind a password; **New entry** does not, so writing never

@@ -323,11 +323,7 @@ function App() {
             path="tasks"
             element={
               isAdmin ? (
-                <TasksPage
-                  canEdit={getGoogleTokenEmail(googleIdToken) === TODOIST_EDITOR_EMAIL}
-                  configured={isTodoistConfigured()}
-                  idToken={googleIdToken}
-                />
+                <TasksPage idToken={googleIdToken} />
               ) : (
                 <Navigate replace to="/" />
               )
