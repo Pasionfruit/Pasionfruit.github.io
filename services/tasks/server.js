@@ -100,8 +100,8 @@ export async function handle(request, response) {
   const url = new URL(request.url ?? '/', 'http://local')
   const path = url.pathname.replace(/\/+$/, '') || '/'
 
-  // Unauthenticated, and says nothing: lets the site tell "server is off" from "signed out".
-  if (path === '/health') return send(request, response, 200, { ok: true })
+  // Says nothing but its name: lets the site tell "server is off" from an error, and the bare address answer.
+  if (path === '/health' || path === '/') return send(request, response, 200, { ok: true, service: 'tasks' })
 
   const origin = request.headers.origin
   if (origin && !ALLOWED_ORIGINS.includes(origin.replace(/\/+$/, ''))) {
