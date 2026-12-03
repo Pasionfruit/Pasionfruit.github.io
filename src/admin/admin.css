@@ -3232,3 +3232,22 @@
   color: var(--text-muted);
   cursor: pointer;
 }
+
+/* The verse and the wellness grade share a row, on a phone too; an open wellness card takes the whole row. */
+.health-top {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  align-items: start;
+}
+.health-top > * { min-width: 0; margin: 0; }
+.health-top:has(.garmin-wellness-card:not(.is-collapsed)) { grid-template-columns: minmax(0, 1fr); }
+
+/* The collapsed wellness line: grade, week, a short word, with room between. */
+.garmin-collapsed-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.6rem;
+}
+.garmin-collapsed-note .garmin-grade { margin-right: 0; }

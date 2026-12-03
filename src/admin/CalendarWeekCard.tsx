@@ -56,7 +56,7 @@ function getStatus(idToken: string): ConnectionStatus {
 }
 
 const moneyFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
-const moneyText = (value: number, revealed: boolean) => (revealed ? moneyFormat.format(value) : '$•••••')
+const moneyText = (value: number) => moneyFormat.format(value)
 
 /**
  * A month grid: compact day cells with a dot when something is on, and a
@@ -67,8 +67,7 @@ const moneyText = (value: number, revealed: boolean) => (revealed ? moneyFormat.
  * It opens on today's month with today already selected, so arriving on the
  * page shows what is on today. One place for the day: the Google and Apple
  * calendars, the tasks kept on the homelab (tick them off or add one), meals,
- * and money (what moved that day, and bills and cards due), the money hidden
- * until you ask.
+ * and money (what moved that day, and bills and cards due), and so on.
  */
 export function CalendarWeekCard({
   title,
@@ -90,7 +89,6 @@ export function CalendarWeekCard({
   // The tasks on the homelab, so a selected day shows what is due as well as what is booked.
   const store = useLocalTasks()
   const tasks = store.tasks
-  const [showMoney, setShowMoney] = useState(false)
   const choreStore = useChores(0)
   const financeDays = useFinanceMonth(`${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`)
   // Today is selected on arrival, so the day's activity is on screen without a tap.
@@ -380,26 +378,19 @@ export function CalendarWeekCard({
               {selectedMoney || selectedDue.length > 0 ? (
                 <>
                   <h5 className="calendar-dialog-section">
-                    Money{' '}
-                    <button
-                      type="button"
-                      className="calendar-day-panel-close"
-                      onClick={() => setShowMoney((value) => !value)}
-                    >
-                      {showMoney ? 'Hide numbers' : 'Show numbers'}
-                    </button>
+                    Money
                   </h5>
                   <ul className="admin-calendar-day-list">
                     {selectedMoney && selectedMoney.spent !== 0 ? (
                       <li className="source-finance">
                         <span className="calendar-event-title">Spent</span>
-                        <span className="calendar-event-location">{moneyText(selectedMoney.spent, showMoney)}</span>
+                        <span className="calendar-event-location">{moneyText(selectedMoney.spent)}</span>
                       </li>
                     ) : null}
                     {selectedMoney && selectedMoney.earned !== 0 ? (
                       <li className="source-finance">
                         <span className="calendar-event-title">Earned</span>
-                        <span className="calendar-event-location">{moneyText(selectedMoney.earned, showMoney)}</span>
+                        <span className="calendar-event-location">{moneyText(selectedMoney.earned)}</span>
                       </li>
                     ) : null}
                     {selectedDue.map((name) => (

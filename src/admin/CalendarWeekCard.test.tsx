@@ -158,8 +158,7 @@ describe('CalendarWeekCard', () => {
     expect(await screen.findByText('Slipped')).toBeTruthy()
   })
 
-  it('shows what moved on the day under Money, hidden until asked', async () => {
-    const user = userEvent.setup()
+  it('shows what moved on the day under Money', async () => {
     const today = todayKey()
     local.request.mockImplementation(async (path: string) => {
       if (path.startsWith('/finance/calendar')) return { month: '', days: [{ date: today, spent: 1234, earned: 0 }] }
@@ -171,11 +170,8 @@ describe('CalendarWeekCard', () => {
     render(<CalendarWeekCard title="Calendar" idToken="token" />)
 
     expect(await screen.findByText('Spotify due')).toBeTruthy()
-    expect(screen.getByText('$•••••')).toBeTruthy()
-    expect(document.body.textContent).not.toContain('1,234')
-
-    await user.click(screen.getByRole('button', { name: 'Show numbers' }))
     expect(screen.getByText('$1,234')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /numbers/i })).toBeNull()
   })
 
   it('shows the meals POV Cooking has planned for the day, and has no radar or forecast pages', async () => {

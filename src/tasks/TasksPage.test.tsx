@@ -561,3 +561,49 @@ describe('collapsing the hourly plan', () => {
     expect(within(plan).getAllByRole('button', { name: /Plan something at/ }).length).toBeGreaterThan(0)
   })
 })
+
+describe('editing a task and revising', () => {
+  it('opens a task by its name to change it, and deletes it from there', async () => {
+    const user = userEvent.setup()
+    api.listLocalTasks.mockResolvedValue([task('a', { title: 'Water plants', section: 'etc' })])
+    renderPage()
+    const all = await screen.findByRole('region', { name: 'All tasks' })
+
+    expect(within(all).queryByRole('button', { name: 'Delete Water plants' })).toBeNull()
+    await user.click(await within(all).findByRole('button', { name: 'Edit Water plants' }))
+    const form = screen.getByRole('form', { name: 'Edit Water plants' })
+    const title = within(form).getByLabelText('Task title')
+    await user.clear(title)
+    await user.type(title, 'Water the ferns')
+    await user.click(within(form).getByRole('button', { name: 'Work' }))
+    await user.click(within(form).getByRole('button', { name: 'Save' }))
+
+    expect(api.updateLocalTask).toHaveBeenCalledWith('a', { title: 'Water the ferns', section: 'work', due: '' })
+
+    await user.click(await within(all).findByRole('button', { name: 'Edit Water the ferns' }))
+    await user.click(screen.getByRole('button', { name: 'Delete Water the ferns' }))
+    expect(api.deleteLocalTask).toHaveBeenCalledWith('a')
+  })
+
+  it('opens Revise with chores, birthdays and events, training and work', async () => {
+    const user = userEvent.setup()
+    api.listLocalTasks.mockResolvedValue([
+      task('b', { title: "Ciara's birthday", section: 'etc', due: '2027-03-04', repeat: { unit: 'year', every: 1 } }),
+      task('w', { title: 'Send the report', section: 'work' }),
+    ])
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Revise' }))
+    const panel = screen.getByRole('region', { name: 'Revise' })
+
+    await user.click(within(panel).getByRole('button', { name: 'Birthdays and events' }))
+    expect(within(panel).getByText("Ciara's birthday")).toBeTruthy()
+    expect(within(panel).queryByText('Send the report')).toBeNull()
+
+    await user.click(within(panel).getByRole('button', { name: 'Work' }))
+    expect(within(panel).getByText('Send the report')).toBeTruthy()
+
+    await user.click(within(panel).getByRole('button', { name: 'Training' }))
+    expect(within(panel).getByText(/Sign in as admin/)).toBeTruthy()
+    expect(within(panel).getByRole('button', { name: 'Chores' })).toBeTruthy()
+  })
+})

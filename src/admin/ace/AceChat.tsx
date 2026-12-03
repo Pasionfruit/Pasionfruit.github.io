@@ -19,7 +19,7 @@ import {
   type ReminderDraft,
 } from './prompts'
 import { archiveMail } from '../../data/sheets/repositories'
-import { closeTask, createTask } from '../../data/todoist/repositories'
+import { createLocalTask, updateLocalTask } from '../../data/localTasks/client'
 import { todayKey } from '../../data/todoist/dates'
 import { getNewsArticle } from '../../data/news/client'
 import { newsArticleUrl, newsSummaryQuestion, type NewsSummaryRequest } from './newsSummary'
@@ -80,13 +80,11 @@ function writeConversation(turns: ChatTurn[]) {
  */
 export function AceChat({
   idToken,
-  todoistConfigured,
   open,
   onClose,
   newsRequest,
 }: {
   idToken: string
-  todoistConfigured: boolean
   open: boolean
   onClose: () => void
   newsRequest?: NewsSummaryRequest | null
@@ -178,7 +176,7 @@ export function AceChat({
     const request = ++contextRequestRef.current
     void (async () => {
       try {
-        const next = await buildAceContext(idToken, todoistConfigured)
+        const next = await buildAceContext(idToken)
         if (request === contextRequestRef.current) {
           setContext(next)
           setContextError('')
@@ -199,7 +197,7 @@ export function AceChat({
       contextRequestRef.current += 1
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [idToken, todoistConfigured])
+  }, [idToken])
 
   useEffect(() => {
     if (!open) {
@@ -269,7 +267,7 @@ export function AceChat({
     setChatError('')
 
     try {
-      await closeTask(completion.id)
+      await updateLocalTask(completion.id, { done: true, today: todayKey() })
       setTurns((current) => [
         ...current,
         { id: `a-${Date.now()}`, role: 'assistant', content: `Done — checked off **${completion.content}**.` },
@@ -607,7 +605,7 @@ export function AceChat({
     setIsThinking(true)
 
     // "I did X" → offer to check off the matching task instead of chatting.
-    if (!quick && !articleUrl && todoistConfigured && /\b(did|done|finished|finish|complete|completed|closed|checked)\b/i.test(question)) {
+    if (!quick && !articleUrl && /\b(did|done|finished|finish|complete|completed|closed|checked)\b/i.test(question)) {
       const open = openTasks()
       if (open.length > 0) {
         try {
@@ -785,8 +783,8 @@ export function AceChat({
     setChatError('')
 
     try {
-      await createTask(reminder.content, reminder.dueDate || undefined, reminder.priority)
-      setReminderNotice(`Added to Todoist${reminder.dueDate ? ` for ${reminder.dueDate}` : ''}.`)
+      await createLocalTask({ title: reminder.content, section: 'etc', due: reminder.dueDate || undefined })
+      setReminderNotice(`Added to your tasks${reminder.dueDate ? ` for ${reminder.dueDate}` : ''}.`)
       setReminder(null)
       setReminderNote('')
     } catch (caught) {
@@ -937,7 +935,7 @@ export function AceChat({
                 <div className="ace-reminder-actions">
                   <button type="button" onClick={handleSaveReminder} disabled={isSavingReminder}>
                     <Plus size={13} strokeWidth={1.8} aria-hidden="true" />
-                    <span>{isSavingReminder ? 'Adding…' : 'Add to Todoist'}</span>
+                    <span>{isSavingReminder ? 'Adding…' : 'Add to tasks'}</span>
                   </button>
                   <button
                     type="button"
@@ -1062,10 +1060,8 @@ export function AceChat({
                   type="button"
                   className="ace-ghost-btn"
                   onClick={handleRemember}
-                  disabled={!draft.trim() || isThinking || !todoistConfigured}
-                  title={
-                    todoistConfigured ? 'Turn this into a Todoist task' : 'Set VITE_TODOIST_API_TOKEN to create reminders'
-                  }
+                  disabled={!draft.trim() || isThinking}
+                  title="Turn this into a task"
                 >
                   <Plus size={13} strokeWidth={1.8} aria-hidden="true" />
                   <span>Remember</span>

@@ -1514,3 +1514,55 @@ span.task-check::before {
 .task-row[data-section='training'] { --row-accent: var(--accent-health); }
 .task-row[data-section='food'], .task-row[data-section='training'] { box-shadow: inset 3px 0 0 var(--row-accent); }
 .task-row[data-section='food'] .task-desc, .task-row[data-section='training'] .task-desc { color: color-mix(in srgb, var(--row-accent) 70%, var(--text-muted)); }
+
+/* No list markers: rows draw their own handle and check. */
+.task-list, .task-item, .task-list > li { list-style: none; margin: 0; padding: 0; }
+.task-list > li::marker { content: ''; }
+
+/* The name of a task is a button that opens its editor. */
+.task-title-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.task-title-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
+.task-title-btn:focus-visible { outline: 2px solid var(--focus-ring); border-radius: 0.25rem; }
+
+/* A late task: its date and the reschedule buttons sit together at the right of the row. */
+.task-late-group {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  align-self: center;
+  flex-shrink: 0;
+}
+@media (max-width: 640px) {
+  .task-late-group { flex-direction: column; align-items: flex-end; gap: 0.25rem; }
+}
+.tasks-add-form.is-editing-task { margin: 0.4rem 0; }
+
+/* Revise: a quiet panel of what repeats or waits, above the day. */
+.revise-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface-2);
+}
+.revise-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.revise-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.25rem;
+  border-bottom: 1px solid var(--border);
+}
+.revise-meta { display: inline-flex; flex-wrap: wrap; gap: 0.35rem; justify-content: flex-end; }

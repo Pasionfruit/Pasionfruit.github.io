@@ -126,14 +126,11 @@ import { getServerStatus, startServer } from './minecraft/api'
 
 type ThemeMode = 'light' | 'dark'
 type UserProfile = 'guest' | 'admin'
-const TODOIST_EDITOR_EMAIL = 'pasionabe@gmail.com'
+const EDITOR_EMAIL = 'pasionabe@gmail.com'
 const ADMIN_GOOGLE_EMAILS = ['pasionabe@gmail.com', 'pixielee1000@gmail.com']
 
 const googleClientConfigured = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim())
 
-function isTodoistConfigured() {
-  return Boolean(import.meta.env.VITE_TODOIST_API_TOKEN?.trim())
-}
 
 function getInitialProfile(): UserProfile {
   if (typeof window === 'undefined') {
@@ -278,7 +275,7 @@ function App() {
             <Route path="health" element={<AdminHealthPage googleIdToken={googleIdToken} />} />
             <Route path="projects" element={<Navigate replace to="/admin/health" />} />
             <Route path="boredom" element={<Navigate replace to="/admin/health" />} />
-            <Route path="tasks" element={<AdminTasksPage />} />
+            <Route path="tasks" element={<AdminTasksPage googleIdToken={googleIdToken} />} />
             <Route
               path="calendar"
               element={<AdminCalendarPage googleIdToken={googleIdToken} />}
@@ -296,7 +293,7 @@ function App() {
                   countdown={
                     <NextEventCountdownCard
                       title="Next Event Countdown"
-                      canWrite={profile === 'admin' && getGoogleTokenEmail(googleIdToken) === TODOIST_EDITOR_EMAIL}
+                      canWrite={profile === 'admin' && getGoogleTokenEmail(googleIdToken) === EDITOR_EMAIL}
                       idToken={googleIdToken}
                     />
                   }
@@ -371,9 +368,11 @@ function AdminHealthPage({ googleIdToken = '' }: { googleIdToken?: string }) {
       className="admin-page admin-home"
       style={{ '--page-accent': adminDashboardsById.health.accent } as CSSProperties}
     >
-      <VerseOfTheDayCard title="Verse of the day" />
+      <div className="health-top">
+        <VerseOfTheDayCard title="Verse of the day" />
+        <GarminWellnessCard title="Daily wellness" />
+      </div>
       <TrainingLogCard title="Training Log" />
-      <GarminWellnessCard title="Daily wellness" />
       <TrainingDataCard title="Training" idToken={googleIdToken} />
     </div>
   )
@@ -394,10 +393,10 @@ function AdminBarePage({ dashboard, children }: { dashboard: AdminDashboardId; c
   )
 }
 
-function AdminTasksPage() {
+function AdminTasksPage({ googleIdToken = '' }: { googleIdToken?: string }) {
   return (
     <AdminBarePage dashboard="tasks">
-      <TasksPage />
+      <TasksPage trainingEditor={(close) => <PastePlanPanel idToken={googleIdToken} onClose={close} />} />
     </AdminBarePage>
   )
 }
@@ -598,7 +597,7 @@ function SiteLayout({
 
       {/* Lives in the layout rather than a page, so a conversation survives
           moving between dashboards. */}
-      {isAdmin ? <AceLauncher idToken={googleIdToken} todoistConfigured={isTodoistConfigured()} /> : null}
+      {isAdmin ? <AceLauncher idToken={googleIdToken} /> : null}
     </div>
   )
 }

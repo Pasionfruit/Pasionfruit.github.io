@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { RotateCcw } from 'lucide-react'
+import { Pencil, RotateCcw } from 'lucide-react'
 import { DayPlanner, type PlanSuggestion } from './DayPlanner'
 import { FoodSection } from './sections/FoodSection'
 import { TrainingSection } from './sections/TrainingSection'
@@ -8,6 +8,7 @@ import { WorkSection } from './sections/WorkSection'
 import { EtcSection } from './sections/EtcSection'
 import { AddLocalTaskForm } from './AddLocalTaskForm'
 import { AllTasksList } from './AllTasksList'
+import { RevisePanel } from './RevisePanel'
 import { FILTERS, SECTION_ICONS, SECTION_LABELS, SECTION_ORDER } from './sectionMeta'
 import { openTasksFor, type TypeFilter } from './taskDay'
 import { useDayBlocks } from './useDayBlocks'
@@ -44,12 +45,13 @@ function Section({ section, count, children }: { section: TaskSection; count: nu
  * holds one-off tasks of its own, and Work is only those. Those tasks and the
  * hourly blocks live in files on the homelab, served by services/tasks.
  */
-export function TasksPage() {
+export function TasksPage({ trainingEditor }: { trainingEditor?: (close: () => void) => ReactNode }) {
   // Everything here is kept on the homelab by the tasks server, which needs no login.
   const store = useLocalTasks()
   const [filter, setFilter] = useState<TypeFilter>('all')
   const [day, setDay] = useState<Day>('today')
   const [refreshKey, setRefreshKey] = useState(0)
+  const [isRevising, setIsRevising] = useState(false)
 
   const today = todayKey()
   const date = day === 'today' ? today : tomorrowKey()
@@ -140,6 +142,15 @@ export function TasksPage() {
           ))}
           <button
             type="button"
+            className={`tasks-filter${isRevising ? ' is-active' : ''}`}
+            aria-pressed={isRevising}
+            onClick={() => setIsRevising((value) => !value)}
+          >
+            <Pencil size={14} aria-hidden="true" />
+            <span>Revise</span>
+          </button>
+          <button
+            type="button"
             className="tasks-refresh"
             onClick={refresh}
             disabled={store.isLoading}
@@ -150,6 +161,14 @@ export function TasksPage() {
           </button>
         </div>
       </div>
+
+      {isRevising ? (
+        <RevisePanel
+          store={store}
+          onChoresChanged={() => setRefreshKey((key) => key + 1)}
+          training={trainingEditor?.(() => setIsRevising(false))}
+        />
+      ) : null}
 
       <p className="tasks-dayline">{formatDayLabel(date)}</p>
 

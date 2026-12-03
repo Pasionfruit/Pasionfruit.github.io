@@ -8,6 +8,7 @@ import {
   updateLocalTask,
   type LocalTask,
   type TaskDraft,
+  type TaskSection,
 } from '../data/localTasks/client'
 import { localDayKey } from '../admin/chores/choreStatus'
 import { applyOrder } from './localOrder'
@@ -112,6 +113,25 @@ export function useLocalTasks() {
     [tasks],
   )
 
+  /** Saves a changed title, type or date. */
+  const update = useCallback(
+    async (id: string, patch: { title?: string; section?: TaskSection; due?: string }) => {
+      const snapshot = tasks
+      setTasks((prev) => prev.map((task) => (task.id === id ? { ...task, ...patch } : task)))
+      try {
+        const saved = await updateLocalTask(id, patch)
+        setTasks((prev) => prev.map((task) => (task.id === id ? saved : task)))
+        setError('')
+        return true
+      } catch (caught) {
+        setTasks(snapshot)
+        setError(errorMessage(caught, 'Unable to save the task'))
+        return false
+      }
+    },
+    [tasks],
+  )
+
   /** Puts the listed tasks in this order, within the places they hold in the list. */
   const reorder = useCallback(
     async (ids: string[]) => {
@@ -143,7 +163,7 @@ export function useLocalTasks() {
     [tasks],
   )
 
-  return { tasks, isLoading, offline, error, refresh, add, setDone, reschedule, reorder, remove }
+  return { tasks, isLoading, offline, error, refresh, add, setDone, reschedule, update, reorder, remove }
 }
 
 export type LocalTasksStore = ReturnType<typeof useLocalTasks>

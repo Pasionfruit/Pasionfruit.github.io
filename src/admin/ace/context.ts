@@ -19,7 +19,7 @@ import type {
   RingconnHealthRecord,
   TrainingRecord,
 } from '../../data/sheets/types'
-import { getActiveTasks, getCompletedTasks } from '../../data/todoist/repositories'
+import { listLocalTasks, type LocalTask } from '../../data/localTasks/client'
 import { addDaysToKey, dateFromKey, dueDateKey, todayKey, toLocalDateKey } from '../../data/todoist/dates'
 import type { TodoistTask } from '../../data/todoist/types'
 import { moodScore } from '../journal/moods'
@@ -100,7 +100,18 @@ export function sheetDateKey(value?: string): string {
   return ''
 }
 
-export async function buildAceContext(idToken: string, todoistConfigured: boolean): Promise<AceContext> {
+/** A task of the local list, in the shape Ace's context already reads. */
+function asTask(task: LocalTask): TodoistTask {
+  return { id: task.id, content: task.title, priority: 1, is_completed: task.done, due: task.due ? { date: task.due } : null }
+}
+
+/** The day a task was finished, as a local calendar key. */
+function doneDay(task: LocalTask) {
+  const at = new Date(task.doneAt)
+  return Number.isNaN(at.getTime()) ? task.doneAt.slice(0, 10) : toLocalDateKey(at)
+}
+
+export async function buildAceContext(idToken: string): Promise<AceContext> {
   const gaps: string[] = []
   const now = new Date()
   const today = todayKey()
@@ -113,9 +124,7 @@ export async function buildAceContext(idToken: string, todoistConfigured: boolea
   const [
     mail,
     calendar,
-    active,
-    completedYesterday,
-    completedToday,
+    localTasks,
     wellness,
     activities,
     trainingRecords,
@@ -135,15 +144,7 @@ export async function buildAceContext(idToken: string, todoistConfigured: boolea
           { events: [] as CalendarEventRecord[], errors: [], appleConfigured: false },
         )
       : Promise.resolve({ events: [] as CalendarEventRecord[], errors: [], appleConfigured: false }),
-    todoistConfigured
-      ? settle('Todoist', getActiveTasks(), gaps, [] as TodoistTask[])
-      : Promise.resolve([] as TodoistTask[]),
-    todoistConfigured
-      ? settle('Todoist history', getCompletedTasks(yesterday, yesterday), gaps, [] as TodoistTask[])
-      : Promise.resolve([] as TodoistTask[]),
-    todoistConfigured
-      ? settle('Todoist today', getCompletedTasks(today, today), gaps, [] as TodoistTask[])
-      : Promise.resolve([] as TodoistTask[]),
+    settle('Tasks', listLocalTasks(), gaps, [] as LocalTask[]),
     settle('Garmin', getGarminWellness(), gaps, [] as GarminWellnessRecord[]),
     settle('Garmin activities', getGarminHealth(), gaps, [] as GarminHealthRecord[]),
     settle('Training log', getTrainingRecords().then(mergeTrainingLog), gaps, [] as TrainingRecord[]),
@@ -154,6 +155,10 @@ export async function buildAceContext(idToken: string, todoistConfigured: boolea
       : Promise.resolve([] as JournalEntryRecord[]),
     settle('RingConn', getRingconnHealth(), gaps, [] as RingconnHealthRecord[]),
   ])
+
+  const active = localTasks.filter((task) => !task.done).map(asTask)
+  const completedYesterday = localTasks.filter((task) => task.done && doneDay(task) === yesterday).map(asTask)
+  const completedToday = localTasks.filter((task) => task.done && doneDay(task) === today).map(asTask)
 
   const activityCutoff = addDaysToKey(today, -ACTIVITY_DAYS)
   const planStart = addDaysToKey(today, -7)

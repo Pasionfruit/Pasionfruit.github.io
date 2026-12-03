@@ -7,11 +7,11 @@ import { NEWS_SUMMARY_EVENT, type NewsSummaryRequest } from './newsSummary'
  * Ace as a floating button in the bottom-right corner of every admin page.
  *
  * The chat mounts on first open, not on page load — gathering context reads
- * mail, calendar, Todoist, Garmin and the journal, which is too much to do on
+ * mail, calendar, tasks, Garmin and the journal, which is too much to do on
  * every visit just in case. Once mounted it stays mounted (hidden when closed),
  * so the conversation survives closing the panel and changing dashboards.
  */
-export function AceLauncher({ idToken, todoistConfigured }: { idToken: string; todoistConfigured: boolean }) {
+export function AceLauncher({ idToken }: { idToken: string }) {
   const [open, setOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
   const [newsRequest, setNewsRequest] = useState<NewsSummaryRequest | null>(null)
@@ -61,7 +61,7 @@ export function AceLauncher({ idToken, todoistConfigured }: { idToken: string; t
           aria-labelledby="ace-panel-title"
           hidden={!open}
         >
-          <AceChat idToken={idToken} todoistConfigured={todoistConfigured} open={open} onClose={closePanel} newsRequest={newsRequest} />
+          <AceChat idToken={idToken} open={open} onClose={closePanel} newsRequest={newsRequest} />
         </section>
       ) : null}
 

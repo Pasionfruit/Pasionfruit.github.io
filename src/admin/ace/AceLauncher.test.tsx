@@ -16,7 +16,7 @@ vi.mock('./client', () => ({
 }))
 vi.mock('./context', () => contextMocks)
 vi.mock('../../data/sheets/repositories', () => ({ archiveMail: vi.fn() }))
-vi.mock('../../data/todoist/repositories', () => ({ closeTask: vi.fn(), createTask: vi.fn() }))
+vi.mock('../../data/localTasks/client', () => ({ createLocalTask: vi.fn(), updateLocalTask: vi.fn() }))
 
 import { AceLauncher } from './AceLauncher'
 import { askAceAboutNews } from './newsSummary'
@@ -33,7 +33,7 @@ afterEach(() => {
 
 describe('AceLauncher', () => {
   it('opens Ace with the selected article summary prompt, including repeated selections', async () => {
-    render(<AceLauncher idToken="token" todoistConfigured={false} />)
+    render(<AceLauncher idToken="token" />)
     const article = { title: 'City opens a new park', url: 'https://publisher.com/park', source: 'City News', publishedAt: '' }
     act(() => askAceAboutNews(article))
     expect(screen.getByRole('dialog', { name: 'Ace' })).toBeTruthy()
@@ -45,7 +45,7 @@ describe('AceLauncher', () => {
   })
 
   it('gathers nothing until the button is pressed', () => {
-    render(<AceLauncher idToken="token" todoistConfigured={false} />)
+    render(<AceLauncher idToken="token" />)
 
     expect(screen.getByRole('button', { name: 'Open Ace' })).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -53,7 +53,7 @@ describe('AceLauncher', () => {
   })
 
   it('opens the panel, closes it on Escape, and hands focus back to the button', async () => {
-    render(<AceLauncher idToken="token" todoistConfigured={false} />)
+    render(<AceLauncher idToken="token" />)
     const user = userEvent.setup()
 
     await user.click(screen.getByRole('button', { name: 'Open Ace' }))
@@ -68,7 +68,7 @@ describe('AceLauncher', () => {
   })
 
   it('keeps the conversation mounted while closed instead of starting over', async () => {
-    render(<AceLauncher idToken="token" todoistConfigured={false} />)
+    render(<AceLauncher idToken="token" />)
     const user = userEvent.setup()
 
     await user.click(screen.getByRole('button', { name: 'Open Ace' }))

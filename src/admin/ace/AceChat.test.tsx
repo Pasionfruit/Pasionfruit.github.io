@@ -20,7 +20,7 @@ vi.mock('./client', () => clientMocks)
 vi.mock('./context', () => contextMocks)
 vi.mock('../../data/news/client', () => newsMocks)
 vi.mock('../../data/sheets/repositories', () => ({ archiveMail: vi.fn() }))
-vi.mock('../../data/todoist/repositories', () => ({ closeTask: vi.fn(), createTask: vi.fn() }))
+vi.mock('../../data/localTasks/client', () => ({ createLocalTask: vi.fn(), updateLocalTask: vi.fn() }))
 
 import { AceChat } from './AceChat'
 import { AceMarkdown } from './AceMarkdown'
@@ -51,7 +51,7 @@ const EMPTY_CONTEXT = {
 const LOADING_HINT = /still gathering your mail/i
 
 function renderChat() {
-  return render(<AceChat idToken="token" todoistConfigured={false} open onClose={() => {}} />)
+  return render(<AceChat idToken="token" open onClose={() => {}} />)
 }
 
 function sentMessages(call = 0) {

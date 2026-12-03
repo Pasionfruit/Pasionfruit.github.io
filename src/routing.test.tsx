@@ -26,22 +26,7 @@ const repoMocks = vi.hoisted(() => {
   }
 })
 
-const todoistMocks = vi.hoisted(() => ({
-  getTasksOfTheDay: vi.fn().mockResolvedValue([]),
-  getActiveTasks: vi.fn().mockResolvedValue([]),
-  getCompletedTasks: vi.fn().mockResolvedValue([]),
-  getProjects: vi.fn().mockResolvedValue([]),
-  getSections: vi.fn().mockResolvedValue([]),
-  closeTask: vi.fn(),
-  createTask: vi.fn(),
-  createTaskDetailed: vi.fn(),
-  updateTask: vi.fn(),
-  rescheduleTask: vi.fn(),
-  deleteTask: vi.fn(),
-}))
-
 vi.mock('./data/sheets/repositories', () => repoMocks)
-vi.mock('./data/todoist/repositories', () => todoistMocks)
 vi.mock('./data/sheets/client', () => ({ warmupAppsScript: vi.fn(), fetchSheetTable: vi.fn() }))
 vi.mock('@react-oauth/google', () => ({
   GoogleLogin: () => <button type="button">Google Login</button>,
@@ -553,7 +538,7 @@ describe('admin routing', () => {
     expect(document.querySelectorAll('.admin-quick-link')).toHaveLength(0)
   })
 
-  it('orders Health as verse, training log, daily wellness, training, with the countdown on Overview', async () => {
+  it('orders Health as verse beside daily wellness, then training log, training, with the countdown on Overview', async () => {
     renderAt('/admin/health', ADMIN_EMAIL)
 
     const verse = await screen.findByRole('heading', { name: 'Verse of the day' })
@@ -562,8 +547,9 @@ describe('admin routing', () => {
     const workouts = await screen.findByRole('tab', { name: 'Workouts' })
     const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
     expect(before(verse, log)).toBe(true)
-    expect(before(log, wellness)).toBe(true)
-    expect(before(wellness, workouts)).toBe(true)
+    expect(before(verse, wellness)).toBe(true)
+    expect(before(wellness, log)).toBe(true)
+    expect(before(log, workouts)).toBe(true)
     expect(screen.queryByRole('heading', { name: 'Next Event Countdown' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Training of the Day' })).toBeNull()
     const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent)

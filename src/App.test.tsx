@@ -43,30 +43,13 @@ const repoMocks = vi.hoisted(() => ({
   upsertTrainingRecord: vi.fn(),
 }))
 
-const todoistMocks = vi.hoisted(() => ({
-  getTasksOfTheDay: vi.fn(),
-  getActiveTasks: vi.fn(),
-  getProjects: vi.fn(),
-  getSections: vi.fn(),
-  createTask: vi.fn(),
-  createTaskDetailed: vi.fn(),
-  updateTask: vi.fn(),
-  updateTaskDetails: vi.fn(),
-  rescheduleTask: vi.fn(),
-  closeTask: vi.fn(),
-  deleteTask: vi.fn(),
-  getCompletedTasks: vi.fn(),
-}))
-
 vi.mock('./data/sheets/repositories', () => repoMocks)
-vi.mock('./data/todoist/repositories', () => todoistMocks)
 vi.mock('@react-oauth/google', () => ({
   GoogleLogin: () => <button type="button">Google Login</button>,
 }))
 
 import App from './App'
 
-vi.stubEnv('VITE_TODOIST_API_TOKEN', 'test-todoist-token')
 
 /** /admin/* is admin-gated, so every dashboard render has to sign in first. */
 function renderAdminPage(path: string, email = 'pasionabe@gmail.com') {
@@ -147,7 +130,6 @@ beforeEach(() => {
   repoMocks.getAppleHealth.mockResolvedValue([])
   repoMocks.getPersonalTraining.mockResolvedValue([])
   repoMocks.getJournalEntries.mockResolvedValue([])
-  todoistMocks.getCompletedTasks.mockResolvedValue([])
 
   repoMocks.getBucketList.mockResolvedValue([
     {
@@ -311,34 +293,6 @@ beforeEach(() => {
   repoMocks.createPoll.mockResolvedValue(undefined)
   repoMocks.deletePoll.mockResolvedValue(undefined)
 
-  todoistMocks.getTasksOfTheDay.mockResolvedValue([
-    {
-      id: 'todo-1',
-      content: 'Submit dashboard update',
-      description: 'Include KPI updates and rollout notes',
-      priority: 2,
-      is_completed: false,
-      due: { date: '2026-05-21' },
-    },
-    {
-      id: 'todo-2',
-      content: 'Review overdue notes',
-      description: '',
-      priority: 4,
-      is_completed: false,
-      due: { date: '2026-05-20' },
-    },
-  ])
-  todoistMocks.getActiveTasks.mockResolvedValue([])
-  todoistMocks.getProjects.mockResolvedValue([])
-  todoistMocks.getSections.mockResolvedValue([])
-  todoistMocks.createTask.mockResolvedValue(undefined)
-  todoistMocks.createTaskDetailed.mockResolvedValue(undefined)
-  todoistMocks.updateTask.mockResolvedValue(undefined)
-  todoistMocks.updateTaskDetails.mockResolvedValue(undefined)
-  todoistMocks.rescheduleTask.mockResolvedValue(undefined)
-  todoistMocks.closeTask.mockResolvedValue(undefined)
-  todoistMocks.deleteTask.mockResolvedValue(undefined)
 })
 
 afterEach(() => {

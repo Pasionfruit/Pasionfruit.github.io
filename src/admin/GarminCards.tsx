@@ -787,9 +787,9 @@ function WellnessPanel<Row extends { date: string }>({
       note={
         <p className={`garmin-collapsed-note ${note.tone}`} role="status">
           {note.grade ? <GradeBadge grade={note.grade} /> : null}
-          {note.gradeDay ? <span className="garmin-note-week">{note.gradeDay} · </span> : null}
-          {note.week ? <span className="garmin-note-week">Week {note.week.grade} · </span> : null}
-          {note.text}
+          {note.gradeDay ? <span className="garmin-note-week">{note.gradeDay}</span> : null}
+          {note.week ? <span className="garmin-note-week">Week {note.week.grade}</span> : null}
+          <span className="garmin-note-text">{note.text.split(' — ')[0]}</span>
         </p>
       }
       lead={

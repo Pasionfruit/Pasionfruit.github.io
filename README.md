@@ -184,7 +184,6 @@ VITE_SHEETS_SPREADSHEET_ID=REPLACE_WITH_YOUR_SPREADSHEET_ID
 VITE_SHEETS_API_KEY=REPLACE_WITH_YOUR_GOOGLE_SHEETS_API_KEY
 VITE_SHEETS_API_BASE_URL=https://script.google.com/macros/s/REPLACE_WITH_YOUR_DEPLOYMENT/exec
 VITE_GOOGLE_CLIENT_ID=REPLACE_WITH_YOUR_GOOGLE_WEB_CLIENT_ID.apps.googleusercontent.com
-VITE_TODOIST_API_TOKEN=REPLACE_WITH_YOUR_TODOIST_API_TOKEN
 ```
 
 See `.env.example` for the full list including the Minecraft server manager.
@@ -378,8 +377,7 @@ The block is wrapped in `import.meta.env.DEV`, which Vite replaces with `false`
 when building, so none of it reaches production.
 
 With no `.env`, the dashboards render their own empty and error states: Sheets
-reads fail (Journal, Training), Todoist shows its missing-token
-message, and Gmail and Calendar show connect panels. That is enough to work on
+reads fail (Journal, Training), and Gmail and Calendar show connect panels. That is enough to work on
 layout and navigation. Fill in `.env` when you need live data.
 
 ### With a real `.env`
@@ -393,14 +391,10 @@ the deploy workflow reads them from repository settings:
 | `VITE_SHEETS_SPREADSHEET_ID` | The `/d/<id>/` segment of the spreadsheet URL |
 | `VITE_SHEETS_API_KEY` | Google Cloud Console → Credentials → API keys |
 | `VITE_SHEETS_API_BASE_URL` | Apps Script → Deploy → Manage deployments → the `/exec` URL |
-| `VITE_TODOIST_API_TOKEN` | Todoist → Settings → Integrations → Developer |
 
 Values stored as Actions **variables** are readable in the repo settings UI;
 anything stored as a **secret** cannot be read back and has to be regenerated at
 the source. `.env` is gitignored.
-
-Only `VITE_TODOIST_API_TOKEN` needs a dev-server restart to take effect — it
-configures a proxy in `vite.config.ts` rather than being read in the browser.
 
 ## Tasks page and its local server
 
@@ -458,7 +452,8 @@ npm run tasks:server                                 # http://127.0.0.1:4177
   passes on only a trimmed summary: no accounts, history or error text. Read-only. `/finance/transactions` and `/finance/goals` do the same for recent transactions (account digits scrubbed) and goals. Splitting is the one write: `/finance/splits` (GET, POST to flag a purchase) and `PATCH`/`DELETE /finance/splits/:id` pass only checked, rebuilt input to the finance app's own splits, with the `X-Finance` header it requires.  and `/food/groceries` passes on POV Cooking's `GET /service/grocery-list` (that route has to be deployed on POV first, or the card shows an error).
 - If the server is off the page says so; Training and Chores still load, the plan is disabled.
 - Dated Todoist items (birthdays, anniversaries) were imported once as yearly or monthly ETC tasks on Abe's list; bills and the repeating chores were left out. Todoist itself was not changed.
-- The home dashboard cards still read Todoist.
+- Nothing on the site reads or writes Todoist any more: Tasks, the Calendar and Ace (which checks tasks off and adds reminders) all use this server's list.
+- **Revise** (Tasks toolbar) opens Chores, Birthdays and events, Training (paste a week's plan) and Work in one place; click a task's name anywhere to change its title, type or date, or delete it.
 
 ### On your phone
 

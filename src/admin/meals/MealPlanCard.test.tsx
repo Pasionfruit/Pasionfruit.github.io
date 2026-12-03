@@ -47,6 +47,15 @@ describe('MealPlanCard', () => {
     expect((screen.getByLabelText(`Dishes on ${today}`) as HTMLInputElement).value).toBe('Salmon')
   })
 
+  it('starts folded with only today showing, and opens to the whole week', async () => {
+    const user = userEvent.setup()
+    render(<MealPlanCard title="Meal plan" />)
+
+    expect(screen.getAllByRole('button', { name: /^Add a meal on/ })).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Expand Meal plan' }))
+    expect(screen.getAllByRole('button', { name: /^Add a meal on/ })).toHaveLength(7)
+  })
+
   it('pages between weeks', async () => {
     const user = userEvent.setup()
     const today = dayKey(new Date())
@@ -54,6 +63,7 @@ describe('MealPlanCard', () => {
     render(<MealPlanCard title="Meal plan" />)
 
     expect(screen.getByLabelText(`Meal name on ${today}`)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Expand Meal plan' }))
     await user.click(screen.getByRole('button', { name: 'Next week' }))
     expect(screen.queryByLabelText(`Meal name on ${today}`)).toBeNull()
   })

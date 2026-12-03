@@ -58,7 +58,7 @@ function MealRow({ dateKey, entry }: { dateKey: string; entry: MealEntry }) {
 export function MealPlanCard({ title }: { title: string }) {
   const plan = useMealPlan()
   const [start, setStart] = useState(() => weekStart(new Date()))
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed, setCollapsed] = useState(true)
 
   const days = Array.from({ length: 7 }, (_, index) => {
     const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + index)
@@ -92,7 +92,6 @@ export function MealPlanCard({ title }: { title: string }) {
       </div>
 
       {!collapsed && (
-      <>
       <Pager
         variant="title"
         label={label}
@@ -101,9 +100,11 @@ export function MealPlanCard({ title }: { title: string }) {
         onPrev={() => shiftWeek(-1)}
         onNext={() => shiftWeek(1)}
       />
+      )}
 
+      {/* Folded, the card shows only today; open, the whole week. */}
       <ul className="meal-week">
-        {days.map(({ date, key }) => (
+        {days.filter(({ key }) => !collapsed || key === todayKey).map(({ date, key }) => (
           <li key={key} className={`meal-day ${key === todayKey ? 'is-today' : ''}`}>
             <div className="meal-day-head">
               <h4>
@@ -125,8 +126,6 @@ export function MealPlanCard({ title }: { title: string }) {
           </li>
         ))}
       </ul>
-      </>
-      )}
     </article>
   )
 }
