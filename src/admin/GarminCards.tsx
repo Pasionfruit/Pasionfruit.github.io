@@ -752,17 +752,19 @@ function WellnessPanel<Row extends { date: string }>({
   // The collapsed card says how things are moving in a line, against the newest day.
   const note = useMemo(() => {
     const newest = rows[0]?.date
-    if (!newest && isLoading) return { tone: 'none' as const, text: 'Loading…', grade: null, week: null }
-    if (!newest) return { tone: 'none' as const, text: error || 'No readings yet.', grade: null, week: null }
+    if (!newest && isLoading) return { tone: 'none' as const, text: 'Loading…', grade: null, gradeDay: '', week: null }
+    if (!newest) return { tone: 'none' as const, text: error || 'No readings yet.', grade: null, gradeDay: '', week: null }
 
     const trend = trendNote(rows, groups.flatMap((group) => group.metrics))
     const gap = daysBetween(newest, todayKey())
-    // Only when the newest day has a rating of its own: an older day's grade beside this line would mislead.
-    const latest = scores[0]?.date === newest ? scores[0] : undefined
+    // The grade is always on show: the newest rated day's, with its date named when that is not the newest reading.
+    const latest = scores[0]
+    const older = latest && latest.date !== newest
     return {
       ...trend,
       text: gap > 0 ? `${trend.text} (as of ${formatDayLabel(newest)})` : trend.text,
       grade: latest?.grade ?? null,
+      gradeDay: older ? formatDayLabel(latest.date) : '',
       week: latest ? weekRating(scores, latest.date) : null,
     }
   }, [rows, groups, isLoading, error, scores])
@@ -784,7 +786,8 @@ function WellnessPanel<Row extends { date: string }>({
       onCollapsedChange={onCollapsedChange}
       note={
         <p className={`garmin-collapsed-note ${note.tone}`} role="status">
-          {note.grade ? <GradeBadge grade={note.grade} small /> : null}
+          {note.grade ? <GradeBadge grade={note.grade} /> : null}
+          {note.gradeDay ? <span className="garmin-note-week">{note.gradeDay} · </span> : null}
           {note.week ? <span className="garmin-note-week">Week {note.week.grade} · </span> : null}
           {note.text}
         </p>

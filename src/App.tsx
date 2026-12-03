@@ -274,7 +274,7 @@ function App() {
           <Route path="admin" element={<AdminGate isAdmin={isAdmin} />}>
             {/* Tasks is where an admin starts, so the old hub lands there. */}
             <Route index element={<Navigate replace to="/admin/tasks" />} />
-            <Route path="health" element={<AdminHealthPage />} />
+            <Route path="health" element={<AdminHealthPage googleIdToken={googleIdToken} />} />
             <Route path="projects" element={<Navigate replace to="/admin/health" />} />
             <Route path="boredom" element={<Navigate replace to="/admin/health" />} />
             <Route path="tasks" element={<AdminTasksPage />} />
@@ -359,7 +359,7 @@ function AdminGate({ isAdmin }: { isAdmin: boolean }) {
  * wellness and the training data. The next-event countdown lives on Overview. Tasks and calendar are their own pages (see
  * AdminBarePage). Ace is not a card here — it floats over every admin page (see AceLauncher).
  */
-function AdminHealthPage() {
+function AdminHealthPage({ googleIdToken = '' }: { googleIdToken?: string }) {
   return (
     /*
      * This page renders its own shell rather than going through AdminPage,
@@ -373,7 +373,7 @@ function AdminHealthPage() {
       <VerseOfTheDayCard title="Verse of the day" />
       <TrainingLogCard title="Training Log" />
       <GarminWellnessCard title="Daily wellness" />
-      <TrainingDataCard title="Training" />
+      <TrainingDataCard title="Training" idToken={googleIdToken} />
     </div>
   )
 }
@@ -2106,8 +2106,9 @@ const SCALE_LABELS: Record<ChartScale, string> = { '1W': '1W', '1M': '1M', '1Y':
  * Each view has its own 30-day summary, chart measure and table columns
  * (src/admin/training/activities.ts).
  */
-function TrainingDataCard({ title }: { title: string }) {
+function TrainingDataCard({ title, idToken = '' }: { title: string; idToken?: string }) {
   const [isCollapsed, setIsCollapsed] = useState(false)
+  const [isPasting, setIsPasting] = useState(false)
   const [view,       setView]       = useState<TrainingView>('workouts')
   const [page,       setPage]       = useState(0)
   const [chartScale, setChartScale] = useState<ChartScale>('1M')
@@ -2172,6 +2173,19 @@ function TrainingDataCard({ title }: { title: string }) {
       <div className="section-card-header">
         <h3>{title}</h3>
         <div className="section-card-actions">
+          {idToken ? (
+            <button
+              type="button"
+              className="secondary-action weekly-paste-btn"
+              aria-expanded={isPasting}
+              onClick={() => {
+                setIsCollapsed(false)
+                setIsPasting((value) => !value)
+              }}
+            >
+              Paste plan
+            </button>
+          ) : null}
           {/* Where the week's workouts are set; this card is the Training tab's way in. */}
           <Link to="/weekly-reset" className="admin-quick-link" aria-label="Weekly reset" title="Weekly reset">
             <RotateCcw size={15} strokeWidth={1.8} aria-hidden="true" />
@@ -2187,6 +2201,8 @@ function TrainingDataCard({ title }: { title: string }) {
           </button>
         </div>
       </div>
+
+      {isPasting ? <PastePlanPanel idToken={idToken} onClose={() => setIsPasting(false)} /> : null}
 
       {isCollapsed ? null : (
       <>
@@ -2436,6 +2452,79 @@ const PASTE_PLACEHOLDER = [
   '|---|---|---|',
   '| Wed | **Easy swim**<br>• 4×50m free | Legs |',
 ].join('\n')
+
+/**
+ * Paste a week's plan straight from the Training card: the same Day / Morning / Evening
+ * tables and mobile day cards as the weekly reset, saved to today and the six days after it.
+ */
+function PastePlanPanel({ idToken, onClose }: { idToken: string; onClose: () => void }) {
+  const [text, setText] = useState('')
+  const [message, setMessage] = useState('')
+  const [isSaving, setIsSaving] = useState(false)
+
+  async function save() {
+    const parsed = parseWorkoutTable(text)
+    if (parsed.error) {
+      setMessage(parsed.error)
+      return
+    }
+    const weekDates = getResetWeekDates()
+    const shown = new Set(weekDates.map((date) => toDateOnlyKey(date.toISOString())))
+    const days = assignPlanDates(parsed.days, weekDates[0]).filter((day) => shown.has(toDateOnlyKey(day.date.toISOString())))
+    if (days.length === 0) {
+      setMessage('Nothing landed in the next seven days.')
+      return
+    }
+    setIsSaving(true)
+    setMessage('')
+    try {
+      await Promise.all(
+        days.map((day) =>
+          upsertTrainingRecord(idToken, {
+            date: toSheetDateString(day.date),
+            morningWorkout: day.morning.trim(),
+            eveningWorkout: day.evening.trim(),
+          }),
+        ),
+      )
+      setText('')
+      setMessage(`Saved ${days.length} day${days.length === 1 ? '' : 's'} of workouts.`)
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Unable to save the plan')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  return (
+    <div className="weekly-paste">
+      <label htmlFor="training-paste-input">
+        Paste a Day / Morning / Afternoon or Evening table, or mobile day cards. Days fill from today forward and save at once.
+      </label>
+      <textarea
+        id="training-paste-input"
+        className="sheets-input"
+        rows={7}
+        value={text}
+        placeholder={PASTE_PLACEHOLDER}
+        onChange={(event) => setText(event.target.value)}
+      />
+      {message ? (
+        <p className="sheets-meta" role="status">
+          {message}
+        </p>
+      ) : null}
+      <div className="weekly-paste-actions">
+        <button type="button" className="secondary-action" onClick={onClose}>
+          Close
+        </button>
+        <button type="button" className="secondary-action" onClick={() => void save()} disabled={!text.trim() || isSaving}>
+          {isSaving ? 'Saving…' : 'Save plan'}
+        </button>
+      </div>
+    </div>
+  )
+}
 
 function WeeklyWorkoutResetCard({
   title,

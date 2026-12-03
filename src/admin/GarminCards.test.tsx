@@ -250,7 +250,8 @@ describe('GarminWellnessCard collapsed', () => {
     render(<GarminWellnessCard title="Daily wellness" />)
 
     const note = await screen.findByRole('status')
-    expect(note.textContent).toMatch(/^Trending well — steps ▲ 9,000/)
+    // The grade stays visible even when the newest reading has no rating of its own: the last rated day, named.
+    expect(note.textContent).toMatch(/^[A-F]Mon, Nov 30 · Week [A-F] · Trending well — steps ▲ 9,000/)
     expect(screen.getByRole('button', { name: 'Expand Daily wellness' }).getAttribute('aria-expanded')).toBe('false')
     expect(screen.queryByRole('region', { name: 'Activity' })).toBeNull()
     expect(screen.queryByRole('group', { name: 'Data source' })).toBeNull()
