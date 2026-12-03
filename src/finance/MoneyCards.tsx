@@ -338,31 +338,129 @@ export function GoalsCard() {
   )
 }
 
-type Groceries = { items: { name: string; quantity: string; category: string; checked: boolean }[] }
+type GroceryItem = { id: string; name: string; quantity: string; category: string; checked: boolean }
+type Groceries = { items: GroceryItem[] }
 
-/** The POV Cooking shopping list, read-only: what is still to buy, with what is ticked folded away. */
+/** The POV Cooking shopping list: add, tick, rename and remove items from here, and POV Cooking shows the same list. */
 export function GroceryList() {
-  const { data, error, isLoading } = useGet<Groceries>('/food/groceries')
-  const toBuy = data?.items.filter((item) => !item.checked) ?? []
-  const got = (data?.items.length ?? 0) - toBuy.length
+  const [version, setVersion] = useState(0)
+  const { data, error: loadError, isLoading } = useGet<Groceries>('/food/groceries', version)
+  const [error, setError] = useState('')
+  const [name, setName] = useState('')
+  const [quantity, setQuantity] = useState('')
+  const [editing, setEditing] = useState('')
+  const [draft, setDraft] = useState({ name: '', quantity: '' })
+
+  async function run(action: () => Promise<unknown>) {
+    setError('')
+    try {
+      await action()
+      setVersion((value) => value + 1)
+      return true
+    } catch (caught) {
+      setError(messageOf(caught))
+      return false
+    }
+  }
+
+  const change = (id: string, body: object) =>
+    run(() => request(`/food/groceries/${id}`, { method: 'PATCH', body: JSON.stringify(body) }))
+
+  async function add(event: FormEvent) {
+    event.preventDefault()
+    if (!name.trim()) return
+    if (await run(() => request('/food/groceries', { method: 'POST', body: JSON.stringify({ name, quantity }) }))) {
+      setName('')
+      setQuantity('')
+    }
+  }
+
+  const items = data?.items ?? []
+  const toBuy = items.filter((item) => !item.checked)
+  const got = items.filter((item) => item.checked)
+
+  function row(item: GroceryItem) {
+    if (editing === item.id) {
+      return (
+        <form
+          className="finance-split-form"
+          onSubmit={async (event) => {
+            event.preventDefault()
+            if (draft.name.trim() && (await change(item.id, draft))) setEditing('')
+          }}
+        >
+          <input className="task-input" aria-label={`Name of ${item.name}`} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+          <input className="task-input" aria-label={`Quantity of ${item.name}`} value={draft.quantity} onChange={(event) => setDraft({ ...draft, quantity: event.target.value })} />
+          <button type="submit" className="task-btn">
+            Save
+          </button>
+          <button type="button" className="task-btn" onClick={() => setEditing('')}>
+            Cancel
+          </button>
+        </form>
+      )
+    }
+    return (
+      <>
+        <label className="finance-paid">
+          <input type="checkbox" checked={item.checked} aria-label={`Got ${item.name}`} onChange={(event) => void change(item.id, { checked: event.target.checked })} />
+          <span className={item.checked ? 'finance-got' : undefined}>{item.name}</span>
+        </label>
+        <span className="finance-amount">
+          {item.quantity ? <span className="finance-sub">{item.quantity}</span> : null}
+          <button
+            type="button"
+            className="task-btn"
+            aria-label={`Edit ${item.name}`}
+            onClick={() => {
+              setEditing(item.id)
+              setDraft({ name: item.name, quantity: item.quantity })
+            }}
+          >
+            Edit
+          </button>
+          <button
+            type="button"
+            className="task-btn"
+            aria-label={`Delete ${item.name}`}
+            onClick={() => void run(() => request(`/food/groceries/${item.id}`, { method: 'DELETE' }))}
+          >
+            Delete
+          </button>
+        </span>
+      </>
+    )
+  }
 
   return (
-    <section className="finance-card" aria-label="Grocery list">
-      <p className="finance-label">Grocery list</p>
-      {error ? <p className="sheets-error">{error}</p> : null}
+    <Fold title="Grocery list" className="finance-card">
+      {error || loadError ? <p className="sheets-error">{error || loadError}</p> : null}
+      <form className="finance-split-form" onSubmit={(event) => void add(event)}>
+        <input className="task-input" aria-label="Item to buy" placeholder="Add an item" value={name} onChange={(event) => setName(event.target.value)} />
+        <input className="task-input" aria-label="Quantity" placeholder="Qty" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
+        <button type="submit" className="task-btn" disabled={!name.trim()}>
+          Add
+        </button>
+      </form>
       {isLoading && !data ? <p className="sheets-meta">Loading the grocery list…</p> : null}
-      {data && toBuy.length === 0 ? <p className="tasks-empty">Nothing left to buy.</p> : null}
+      {data && items.length === 0 ? <p className="tasks-empty">Nothing on the list.</p> : null}
       {toBuy.length > 0 ? (
         <ul className="finance-list">
-          {toBuy.map((item, index) => (
-            <li key={`${item.name}-${index}`}>
-              <span>{item.name}</span>
-              {item.quantity ? <span className="finance-sub">{item.quantity}</span> : null}
-            </li>
+          {toBuy.map((item) => (
+            <li key={item.id}>{row(item)}</li>
           ))}
         </ul>
       ) : null}
-      {got > 0 ? <p className="finance-sub">{got} already ticked off in POV Cooking</p> : null}
-    </section>
+      {got.length > 0 ? (
+        <details className="task-done-fold">
+          <summary>Got ({got.length})</summary>
+          <ul className="finance-list">
+            {got.map((item) => (
+              <li key={item.id}>{row(item)}</li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+    </Fold>
   )
 }

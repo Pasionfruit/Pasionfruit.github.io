@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { daysOfMonth, fetchGroceries, fetchMealMonth, summarizeGroceries } from './food.js'
+import { addGrocery, changeGrocery, daysOfMonth, fetchGroceries, fetchMealMonth, GroceryInputError, removeGrocery, summarizeGroceries } from './food.js'
 
 describe('daysOfMonth', () => {
   it('lists every day, with leap years right', () => {
@@ -62,11 +62,11 @@ describe('groceries', () => {
     ],
   }
 
-  it('keeps name, quantity, category and ticked only', () => {
+  it('keeps id, name, quantity, category and ticked only', () => {
     const summary = summarizeGroceries(reply)
     expect(summary.items).toEqual([
-      { name: 'Milk', quantity: '1 gal', category: 'Dairy', checked: false },
-      { name: 'Eggs', quantity: '', category: '', checked: true },
+      { id: 'i1', name: 'Milk', quantity: '1 gal', category: 'Dairy', checked: false },
+      { id: '', name: 'Eggs', quantity: '', category: '', checked: true },
     ])
     expect(JSON.stringify(summary)).not.toMatch(/catalogItemId|userId|dishes|Mac/)
   })
@@ -82,5 +82,31 @@ describe('groceries', () => {
     const missing = vi.fn(async () => ({ ok: false, status: 404, json: async () => ({}) }))
     expect((await fetchGroceries('http://pov', 'tok', missing)).status).toBe(502)
     expect((await fetchGroceries('', 'tok', ok)).status).toBe(503)
+  })
+})
+
+describe('grocery writes', () => {
+  it('sends only a name, quantity and ticked state, with the service token', async () => {
+    const seen = []
+    const fake = async (url, init) => {
+      seen.push([url, init.method, init.headers.Authorization, init.body])
+      return new Response('{}', { status: 200 })
+    }
+    await addGrocery('http://pov', 'tok', { name: '  Milk ', quantity: '1 gal', owner: 'x', catalogItemId: 'y' }, fake)
+    await changeGrocery('http://pov', 'tok', 'abc-1', { checked: true, name: undefined, evil: 1 }, fake)
+    await removeGrocery('http://pov', 'tok', 'abc-1', fake)
+    expect(seen).toEqual([
+      ['http://pov/service/grocery-list', 'POST', 'Bearer tok', JSON.stringify({ name: 'Milk', quantity: '1 gal' })],
+      ['http://pov/service/grocery-list/abc-1', 'PUT', 'Bearer tok', JSON.stringify({ checked: true })],
+      ['http://pov/service/grocery-list/abc-1', 'DELETE', 'Bearer tok', undefined],
+    ])
+  })
+
+  it('refuses an empty name and a bad id before calling POV', async () => {
+    const fake = async () => {
+      throw new Error('should not be called')
+    }
+    await expect(addGrocery('http://pov', 'tok', { name: '  ' }, fake)).rejects.toThrow(GroceryInputError)
+    expect((await removeGrocery('http://pov', 'tok', '../x', fake)).status).toBe(404)
   })
 })

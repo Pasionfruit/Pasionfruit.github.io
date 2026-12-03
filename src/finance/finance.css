@@ -35,3 +35,4 @@
 .finance-split-form { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .finance-split-form input { min-width: 0; flex: 1 1 8rem; }
 .finance-paid { display: inline-flex; align-items: center; gap: 0.5rem; }
+.finance-got { text-decoration: line-through; opacity: 0.6; }

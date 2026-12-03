@@ -4,8 +4,32 @@
  * and the server refuses browser origins other than this site's.
  */
 
-const BASE_URL =
-  (import.meta.env.VITE_TASKS_API_URL as string | undefined)?.trim().replace(/\/+$/, '') || 'http://127.0.0.1:4177'
+const URL_KEY = 'tasks-server-url'
+const trimUrl = (value: string | null | undefined) => (value ?? '').trim().replace(/\/+$/, '')
+
+/**
+ * Where the tasks server is: an address saved on this device (Profile), else the one the
+ * site was built with, else the server on this same PC. A phone saves its tailnet address once.
+ */
+export function getTasksServerUrl(): string {
+  let saved = ''
+  try {
+    saved = trimUrl(window.localStorage.getItem(URL_KEY))
+  } catch {
+    // Storage is unavailable: use the built-in address.
+  }
+  return saved || trimUrl(import.meta.env.VITE_TASKS_API_URL as string | undefined) || 'http://127.0.0.1:4177'
+}
+
+/** Saves the tasks server address on this device; an empty one goes back to the built-in address. */
+export function setTasksServerUrl(url: string) {
+  try {
+    if (trimUrl(url)) window.localStorage.setItem(URL_KEY, trimUrl(url))
+    else window.localStorage.removeItem(URL_KEY)
+  } catch {
+    // Not saved this time.
+  }
+}
 
 import { getPerson } from '../../person'
 
@@ -48,7 +72,7 @@ export class TasksServerOffline extends Error {
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response
   try {
-    response = await fetch(`${BASE_URL}${path}`, {
+    response = await fetch(`${getTasksServerUrl()}${path}`, {
       ...init,
       headers: {
         ...(init.body ? { 'Content-Type': 'application/json' } : {}),

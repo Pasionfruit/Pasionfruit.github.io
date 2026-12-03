@@ -460,6 +460,17 @@ npm run tasks:server                                 # http://127.0.0.1:4177
 - Dated Todoist items (birthdays, anniversaries) were imported once as yearly or monthly ETC tasks on Abe's list; bills and the repeating chores were left out. Todoist itself was not changed.
 - The home dashboard cards still read Todoist.
 
+### On your phone
+
+1. Install Tailscale on the phone and sign in to the same tailnet as the homelab PC.
+2. Open the site (the deployed address) in Safari and sign in with Google. To install it as an app, Share, then Add to Home Screen.
+3. Profile, **Tasks server address**: enter `https://tasks.<tailnet>.ts.net` and tap **Save and check**. It says Connected when the phone can reach the server. The address is kept on that device only, so the repo variable `VITE_TASKS_API_URL` is not needed for a phone (it is still the default for devices that never saved one).
+4. The origin you open the site from must be in `ALLOWED_ORIGINS` in `services/tasks/.env`.
+
+To try unpublished changes on the phone, run `npm run dev:phone` on the PC and open `http://<PC LAN address>:5173` on the same Wi-Fi, after adding that origin to `ALLOWED_ORIGINS` and restarting the tasks container.
+
+The **Grocery list** on Finance adds, ticks, renames and removes items on the POV Cooking list through the tasks server (`/food/groceries`, which POV serves at `/service/grocery-list`).
+
 ## Journal
 
 Past entries sit behind a password; **New entry** does not, so writing never

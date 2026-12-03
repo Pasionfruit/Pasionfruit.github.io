@@ -62,6 +62,7 @@ import { HomeHero } from './components/HomeHero'
 import { MonthTileHeatmap, type HeatmapDay } from './components/MonthTileHeatmap'
 import { GitHubActivity } from './components/GitHubActivity'
 import { profile } from './siteContent/profile'
+import { getTasksServerUrl, request as tasksRequest, setTasksServerUrl } from './data/localTasks/client'
 import { isPersonPicked, PEOPLE, personFromSignIn, setPerson, usePerson } from './person'
 import { TrainingPrs } from './admin/garmin/TrainingPrs'
 import {
@@ -2886,6 +2887,51 @@ function GoogleAutoSignIn({ onToken }: { onToken: (token: string) => void }) {
   return null
 }
 
+/**
+ * Where this device finds the tasks server. A phone saves its tailnet address here once
+ * (https://tasks.<tailnet>.ts.net) and Tasks, Calendar, Finance and the plan all work, with no rebuild.
+ */
+function TasksServerSetting() {
+  const [value, setValue] = useState(() => getTasksServerUrl())
+  const [status, setStatus] = useState('')
+
+  async function check() {
+    setTasksServerUrl(value)
+    setStatus('Checking…')
+    try {
+      await tasksRequest('/chores')
+      setStatus('Connected.')
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not connect.')
+    }
+  }
+
+  return (
+    <div className="person-picker" role="group" aria-label="Tasks server">
+      <p className="summary-line">Tasks server address (saved on this device)</p>
+      <div className="person-picker-options">
+        <input
+          className="sheets-input"
+          type="url"
+          inputMode="url"
+          aria-label="Tasks server address"
+          placeholder="https://tasks.your-tailnet.ts.net"
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+        />
+        <button type="button" className="secondary-action" onClick={() => void check()}>
+          Save and check
+        </button>
+      </div>
+      {status ? (
+        <p className="sheets-meta" role="status">
+          {status}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 /** Abe or Ciara: whose tasks, chores, plan and money the private pages show. Follows the sign-in until one is picked. */
 function PersonPicker() {
   const person = usePerson()
@@ -2960,6 +3006,7 @@ function LoginPage({
             Current profile: {viewAsGuest ? 'GUEST VIEW (admin)' : profile.toUpperCase()}
           </p>
           {profile === 'admin' ? <PersonPicker /> : null}
+          {profile === 'admin' ? <TasksServerSetting /> : null}
           {isTrueAdmin ? (
             <button type="button" className="secondary-action" onClick={onToggleGuestView}>
               {viewAsGuest ? 'Return to admin view' : 'View site as guest'}

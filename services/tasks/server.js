@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join, resolve } from 'node:path'
 
 import { deleteChore, readChores, saveChore } from './chores.js'
-import { fetchGroceries, fetchMealMonth } from './food.js'
+import { addGrocery, changeGrocery, fetchGroceries, fetchMealMonth, GroceryInputError, removeGrocery } from './food.js'
 import {
   fetchFinanceCalendar,
   fetchFinanceGoals,
@@ -198,6 +198,20 @@ export async function handle(request, response) {
       return send(request, response, status, payload)
     }
 
+    if (path === '/food/groceries' && request.method === 'POST') {
+      const { status, payload } = await addGrocery(POV_API_URL, POV_SERVICE_TOKEN, await readBody(request))
+      return send(request, response, status, payload)
+    }
+    const groceryMatch = /^\/food\/groceries\/([\w-]+)$/.exec(path)
+    if (groceryMatch && request.method === 'PATCH') {
+      const { status, payload } = await changeGrocery(POV_API_URL, POV_SERVICE_TOKEN, groceryMatch[1], await readBody(request))
+      return send(request, response, status, payload)
+    }
+    if (groceryMatch && request.method === 'DELETE') {
+      const { status, payload } = await removeGrocery(POV_API_URL, POV_SERVICE_TOKEN, groceryMatch[1])
+      return send(request, response, status, payload)
+    }
+
     if (path === '/finance/transactions' && request.method === 'GET') {
       const { status, payload } = await fetchFinanceTransactions(
         FINANCE_API_URL,
@@ -249,7 +263,7 @@ export async function handle(request, response) {
 
     return send(request, response, 404, { error: 'Not found.' })
   } catch (error) {
-    if (error instanceof TaskInputError || error instanceof SplitInputError) return send(request, response, 400, { error: error.message })
+    if (error instanceof TaskInputError || error instanceof SplitInputError || error instanceof GroceryInputError) return send(request, response, 400, { error: error.message })
     console.error(error)
     return send(request, response, 500, { error: error instanceof Error ? error.message : 'Server error.' })
   }

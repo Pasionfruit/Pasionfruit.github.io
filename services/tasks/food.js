@@ -59,11 +59,12 @@ export async function fetchMealMonth(baseUrl, token, month, fetchImpl = fetch) {
   return { status: 200, payload: { month, days } }
 }
 
-/** The shopping list as name, quantity and ticked state: no owner, catalog ids or per-dish links. */
+/** The shopping list as id, name, quantity and ticked state: no owner, catalog ids or per-dish links. */
 export function summarizeGroceries(reply) {
   const items = Array.isArray(reply?.items) ? reply.items : []
   return {
     items: items.slice(0, MAX_ITEMS).map((item) => ({
+      id: text(item.id),
       name: text(item.name),
       quantity: text(item.quantity),
       category: text(item.category),
@@ -82,4 +83,54 @@ export async function fetchGroceries(baseUrl, token, fetchImpl = fetch) {
     // Includes POV answering 404 before its service grocery route is deployed.
     return { status: 502, payload: { error: 'Could not read the grocery list from POV Cooking.' } }
   }
+}
+
+export class GroceryInputError extends Error {}
+
+const ITEM_ID = /^[\w-]{1,64}$/
+
+/** What a browser may set on an item: a name, a quantity and whether it is ticked. Nothing else goes to POV. */
+export function cleanGroceryInput(body, { partial = false } = {}) {
+  const out = {}
+  if (!partial || body?.name !== undefined) {
+    const name = text(body?.name).replace(/\s+/g, ' ').trim().slice(0, 120)
+    if (!name) throw new GroceryInputError('Item needs a name.')
+    out.name = name
+  }
+  if (body?.quantity !== undefined) out.quantity = text(body.quantity).replace(/\s+/g, ' ').trim().slice(0, 60)
+  if (body?.checked !== undefined) out.checked = Boolean(body.checked)
+  return out
+}
+
+async function writePov(baseUrl, token, path, method, body, fetchImpl) {
+  if (!baseUrl || !token) {
+    return { status: 503, payload: { error: 'POV Cooking is not configured (POV_API_URL, POV_SERVICE_TOKEN).' } }
+  }
+  try {
+    const upstream = await fetchImpl(`${baseUrl}${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      signal: AbortSignal.timeout(8000),
+    })
+    if (upstream.status === 404) return { status: 404, payload: { error: 'No such item.' } }
+    if (!upstream.ok) return { status: 502, payload: { error: 'POV Cooking refused the change.' } }
+    return { status: 200, payload: { ok: true } }
+  } catch {
+    return { status: 502, payload: { error: 'Could not reach POV Cooking.' } }
+  }
+}
+
+export async function addGrocery(baseUrl, token, body, fetchImpl = fetch) {
+  return writePov(baseUrl, token, '/service/grocery-list', 'POST', cleanGroceryInput(body), fetchImpl)
+}
+
+export async function changeGrocery(baseUrl, token, id, body, fetchImpl = fetch) {
+  if (!ITEM_ID.test(id)) return { status: 404, payload: { error: 'No such item.' } }
+  return writePov(baseUrl, token, `/service/grocery-list/${id}`, 'PUT', cleanGroceryInput(body, { partial: true }), fetchImpl)
+}
+
+export async function removeGrocery(baseUrl, token, id, fetchImpl = fetch) {
+  if (!ITEM_ID.test(id)) return { status: 404, payload: { error: 'No such item.' } }
+  return writePov(baseUrl, token, `/service/grocery-list/${id}`, 'DELETE', null, fetchImpl)
 }

@@ -48,7 +48,8 @@ const transactions = (page: number) => ({
 
 /** Answers each path the Finance page reads; `overrides` replaces one. */
 function serve(overrides: Record<string, unknown> = {}) {
-  api.request.mockImplementation(async (path: string) => {
+  api.request.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (init?.method) return { ok: true } // a write
     const key = Object.keys(overrides).find((prefix) => path.startsWith(prefix))
     if (key) {
       const value = overrides[key]
@@ -75,7 +76,7 @@ function serve(overrides: Record<string, unknown> = {}) {
       return { goals: [{ title: 'Trip fund', target: 2000, saved: 500, date: '2027-06-01', left: 1500, status: 'on_track' }] }
     }
     if (path === '/food/groceries') {
-      return { items: [{ name: 'Milk', quantity: '1 gal', category: '', checked: false }, { name: 'Eggs', quantity: '', category: '', checked: true }] }
+      return { items: [{ id: 'g1', name: 'Milk', quantity: '1 gal', category: '', checked: false }, { id: 'g2', name: 'Eggs', quantity: '', category: '', checked: true }] }
     }
     throw new Error(`unexpected ${path}`)
   })
@@ -212,14 +213,40 @@ describe('FinancePage', () => {
     })
   })
 
-  it('lists the grocery list, what is left to buy first and the ticked ones counted', async () => {
+  it('lists the grocery list, what is left to buy first and the ticked ones folded under Got', async () => {
     serve()
     render(<FinancePage />)
 
     const card = await screen.findByRole('region', { name: 'Grocery list' })
     expect(await within(card).findByText('Milk')).toBeTruthy()
-    expect(within(card).queryByText('Eggs')).toBeNull()
-    expect(within(card).getByText(/1 already ticked off/)).toBeTruthy()
+    expect(within(card).getByText('Got (1)')).toBeTruthy()
+  })
+
+  it('adds, ticks, renames and deletes grocery items', async () => {
+    const user = userEvent.setup()
+    serve()
+    render(<FinancePage />)
+
+    const card = await screen.findByRole('region', { name: 'Grocery list' })
+    await within(card).findByText('Milk')
+
+    await user.type(within(card).getByLabelText('Item to buy'), 'Bread')
+    await user.type(within(card).getByLabelText('Quantity'), '2')
+    await user.click(within(card).getByRole('button', { name: 'Add' }))
+    expect(api.request).toHaveBeenCalledWith('/food/groceries', { method: 'POST', body: JSON.stringify({ name: 'Bread', quantity: '2' }) })
+
+    await user.click(within(card).getByRole('checkbox', { name: 'Got Milk' }))
+    expect(api.request).toHaveBeenCalledWith('/food/groceries/g1', { method: 'PATCH', body: JSON.stringify({ checked: true }) })
+
+    await user.click(within(card).getByRole('button', { name: 'Edit Milk' }))
+    const name = within(card).getByLabelText('Name of Milk')
+    await user.clear(name)
+    await user.type(name, 'Oat milk')
+    await user.click(within(card).getByRole('button', { name: 'Save' }))
+    expect(api.request).toHaveBeenCalledWith('/food/groceries/g1', { method: 'PATCH', body: JSON.stringify({ name: 'Oat milk', quantity: '1 gal' }) })
+
+    await user.click(within(card).getByRole('button', { name: 'Delete Milk' }))
+    expect(api.request).toHaveBeenCalledWith('/food/groceries/g1', { method: 'DELETE' })
   })
 
   it('says so when the grocery list cannot be read, and still shows the rest', async () => {
