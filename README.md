@@ -30,11 +30,11 @@ hamburger menu. The top bar becomes an icon nav and `/` lands on Tasks.
 
 | Nav item | Route | Contents |
 | --- | --- | --- |
-| Calendar | `/admin/calendar` | The month and week ahead, with the weather. Opens on today with its events, meals and tasks showing; the day's tasks have the same add, edit, complete and delete controls as Upcoming on the task manager |
-| Health | `/admin/health` | Verse of the day, daily wellness (collapsed by default, A–F health grade and trends), the next event countdown, then the Training card (Garmin and Apple Health/Hevy workouts, with a link to the weekly reset) and the Training Log |
-| Tasks | `/admin/tasks` | Food, Training, Chores and Work for today or tomorrow, filterable by type, with an hourly plan underneath (see below). The page an admin starts on |
-| Finance | `/admin/finance` | A very high-level money glance from the finance app on the homelab: net worth, cash, investments, debt, spending against usual, income, and what is due soon. Numbers are hidden until you tap Show numbers |
-| Overview | `/admin/overview` | A very high-level recap: last night's sleep, today's workouts, the week (training sessions done of planned, tasks and chores due), and today's meals, tasks and chores. Headlines and WW + TG are folded at the bottom |
+| Calendar | `/admin/calendar` | The month and week ahead, with the weather, planned meals from POV Cooking and chores on the day they fall due. It is shared by both people. Opens on today with its events, meals and tasks showing; the day's tasks have the same add, edit, complete and delete controls as Upcoming on the task manager |
+| Health | `/admin/health` | Verse of the day, the Training Log, daily wellness (collapsed by default, A–F health grade and trends), then the Training card (Garmin and Apple Health/Hevy workouts, with a link to the weekly reset) |
+| Tasks | `/admin/tasks` | One flat All list, or Food, Training, Chores, Work and ETC, for today or tomorrow, with a collapsible hourly plan underneath (see below). The page an admin starts on |
+| Finance | `/admin/finance` | A high-level money glance from the finance app on the homelab: your net worth (household total beneath it), cash, investments, debt, spending against usual, income, what is due soon, recent transactions (7 a page), goals and the grocery list. Numbers are hidden until you tap Show numbers. Everything but net worth is household-wide |
+| Overview | `/admin/overview` | A swipeable recap: the weather, last night's sleep, today's workouts, the next event countdown, the week (training sessions done of planned, tasks and chores due), and today's meals, tasks and chores. Headlines and TG and WW are folded at the bottom |
 
 `/` and `/admin` redirect an admin to Tasks. `/admin/journal` and `/admin/personal` (the removed Journal page) also land on Tasks. `/training` and `/admin/training` redirect to Health, `/admin/news` to Overview, the retired Projects, Content and Boredom URLs (`/admin/projects`, `/admin/content`, `/admin/boredom`) to Health, `/tasks` to Tasks, and `/admin/ciara` to Overview. The
 Work and System dashboards were removed; their old URLs land on Tasks.
@@ -62,6 +62,16 @@ The Home "Month View" is a compact month grid (day cells, dots for events, tap
 for a dialog listing the day) so it fits a phone without horizontal scrolling.
 Today is highlighted in the same `#00cccc` accent as the Tasks tab
 selector.
+
+**Who is viewing.** Profile has an Abe / Ciara picker. By default the site follows the
+sign-in (Ciara's Google account is Ciara, anything else is Abe) and a manual pick overrides
+it (`viewing-as` in localStorage). Tasks, chores, the hourly plan and Finance's net worth
+follow the person; the pages remount on a switch. It is a view, not a lock.
+
+**Accents.** Finance `#7dff95`, Food `#ffca83`, Health and Training `#87d1ff`, Overview and
+Calendar mocha in light mode and `#c9ad95` in dark. Late tasks get a `#ff8080` warning icon
+with Reschedule (today or a picked date). Dark mode is charcoal `#252525`. The variables are
+`--accent-*` in `src/index.css`.
 
 ### Ace
 
@@ -396,8 +406,8 @@ configures a proxy in `vite.config.ts` rather than being read in the browser.
 
 The Tasks tab has five types, **Food**, **Training**, **Chores**, **Work** and **ETC**,
 for today or tomorrow. Pills with an icon filter it to one type (All, Training,
-Chores, Work, Food, ETC); the filter also narrows the hourly plan. Under All, a type with
-nothing in it stays out of the way. One **Add task** button adds a task of any type: it
+Chores, Work, Food, ETC), on the same line as Today and Tomorrow; the filter also narrows the hourly plan. Under All, a type with
+nothing in it stays out of the way. All is a single flat list: meals, workouts, due chores, then your tasks, with Done folded below. Tasks drag to reorder (arrow keys work too). One **Add task** button adds a task of any type: it
 starts on the type being filtered (Work under All) and, on Tomorrow, due tomorrow.
 
 - **Food** shows the day's meals from the POV Cooking meal plan.
@@ -405,6 +415,8 @@ starts on the type being filtered (Work under All) and, on Tomorrow, due tomorro
   whatever was recorded: Garmin, and Hevy through Apple Health. Tomorrow is the plan alone.
 - **Chores** shows the recurring chores that are due (tomorrow is a look ahead; ticking
   stamps today).
+- **Repeating tasks.** Type it naturally ("water plants every 2 weeks", "pay rent monthly", "gym every mon wed") or set a repeat; ticking a repeating task moves it to its next date instead of closing it. Units are day, week (optionally chosen weekdays), month and year.
+- **Late tasks** show a warning icon and a red date, with Reschedule to today or a picked date.
 - **Work** and **ETC** (whatever fits nowhere else) are tasks only. Food, Training and Chores also hold one-off tasks of their own.
 - Today shows tasks due today, overdue, or undated; Tomorrow shows what is due tomorrow.
 
@@ -412,7 +424,7 @@ starts on the type being filtered (Work under All) and, on Tomorrow, due tomorro
 Click an hour or **Add block** to set a block: pick something the day already holds (a task,
 a meal, a workout, a due chore) or type your own, then a start (15-minute steps) and a
 length. A block that schedules a task shares its done state, so ticking either ticks both.
-Blocks cannot overlap; the server says which one is in the way. Deleting a task removes its blocks.
+Blocks cannot overlap; the server says which one is in the way. Deleting a task removes its blocks. The plan folds away, with a "Now: ..." summary when closed.
 
 Those one-off tasks and the hourly plan are not in Todoist. They live in `services/tasks/data/`
 on the desktop, served by a small dependency-free Node server:
@@ -432,6 +444,7 @@ npm run tasks:server                                 # http://127.0.0.1:4177
   behind the `ts-tasks` Tailscale sidecar at `https://tasks.<tailnet>.ts.net`; set that as the repo
   variable `VITE_TASKS_API_URL` for the deployed site. Without it the site calls
   `http://127.0.0.1:4177`, which is `npm run tasks:server` on the same PC (a phone cannot reach that).
+- Each task, chore and block has an `owner` (`abe` or `ciara`); the site sends an `X-Person` header and the server returns that person's list. Anything saved before this belongs to Abe.
 - Tasks, blocks and recurring chores are three JSON files (`tasks.json`, `blocks.json`, `chores.json`) in the data volume.
 - **Chores** are kept here, not in the db Worker or Todoist: a name, a category and "every N days" from the day it was last done. Under Tasks, pick the Chores filter and open **Manage recurring chores** to add, edit or delete them; they also show on the Calendar on the day they next fall due. To bring them over from Todoist once:
   ```bash
@@ -442,9 +455,10 @@ npm run tasks:server                                 # http://127.0.0.1:4177
   Plain intervals import ("every week" is 7 days, "every 2 weeks" 14). A day of the week or month is flagged `~`: the chore keeps its next due date but forgets which day. Yearly dates (birthdays) are left out. Re-running never overwrites a chore already imported.
 - The Finance tab reads `GET /finance/summary`, which fetches the finance app's `/api/overview`
   (`FINANCE_API_URL`, `http://host.docker.internal:8340` in the compose file) server to server and
-  passes on only a trimmed summary: no accounts, transactions, history or error text. Read-only.
+  passes on only a trimmed summary: no accounts, history or error text. Read-only. `/finance/transactions` and `/finance/goals` do the same for recent transactions (account digits scrubbed) and goals, and `/food/groceries` passes on POV Cooking's `GET /service/grocery-list` (that route has to be deployed on POV first, or the card shows an error).
 - If the server is off the page says so; Training and Chores still load, the plan is disabled.
-- The home dashboard cards and the calendar still read Todoist.
+- Dated Todoist items (birthdays, anniversaries) were imported once as yearly or monthly ETC tasks on Abe's list; bills and the repeating chores were left out. Todoist itself was not changed.
+- The home dashboard cards still read Todoist.
 
 ## Journal
 
