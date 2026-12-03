@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { getGarminWellness, getRingconnHealth } from '../data/sheets/repositories'
 import { todayKey } from '../data/todoist/dates'
@@ -705,6 +705,124 @@ export function GarminWellnessCard({ title, defaultCollapsed = true }: { title: 
       syncName="RingConn Shortcut"
       empty="No RingConn data yet. Run the Shortcut described in scripts/health-ingestion/README.md."
     />
+  )
+}
+
+const GRADE_WORDS: Record<Grade, string> = {
+  A: 'Excellent: sleep, recovery and activity are all on or above your norm.',
+  B: 'Good: mostly on track, one or two things slipping.',
+  C: 'Fair: several things are under your norm.',
+  D: 'Low: recovery or activity is well under your norm.',
+  F: 'Poor: rest up and ease off.',
+}
+
+/** The latest reading of a few sleep and recovery numbers, for the carousel's last slide. */
+const SLIDE_SLEEP = SLEEP_METRICS.filter((metric) => ['sleep_score', 'sleep_duration_h', 'hrv', 'resting_hr'].includes(String(metric.key)))
+
+/**
+ * Daily wellness as a carousel that never folds: the grade with what it means, then the
+ * week, month and quarter ratings, then sleep and recovery. Arrows and dots move between
+ * the slides. It stretches to the height of the verse card beside it.
+ */
+export function WellnessCarouselCard({ title }: { title: string }) {
+  const { rows, isLoading, error } = useGarminWellness()
+  const [index, setIndex] = useState(0)
+  const scores = useMemo(() => dailyHealthScores(rows, todayKey()), [rows])
+
+  const latest = scores[0]
+  const date = latest?.date ?? ''
+  const periods: { label: string; rating: Rating | null }[] = [
+    { label: 'Week', rating: date ? weekRating(scores, date) : null },
+    { label: 'Month', rating: date ? monthRating(scores, date) : null },
+    { label: 'Quarter', rating: date ? quarterRating(scores, date) : null },
+  ]
+  const newest = rows[0]
+  const trend = rows.length > 0 ? trendNote(rows, [...SLEEP_METRICS, ...WELLNESS_METRICS]).text.split(' — ')[0] : ''
+
+  const slides: { id: string; name: string; body: ReactNode }[] = [
+    {
+      id: 'grade',
+      name: 'Grade',
+      body: latest ? (
+        <div className="wellness-slide-main">
+          <GradeBadge grade={latest.grade} />
+          <span>
+            <strong>{latest.score}/100 · {formatDayLabel(latest.date)}</strong>
+            <small>{GRADE_WORDS[latest.grade]}{trend ? ` ${trend}.` : ''}</small>
+          </span>
+        </div>
+      ) : (
+        <p className="sheets-meta">{isLoading ? 'Loading…' : error || 'No readings yet.'}</p>
+      ),
+    },
+    ...periods.map(({ label, rating }) => ({
+      id: label.toLowerCase(),
+      name: label,
+      body: rating ? (
+        <div className="wellness-slide-main">
+          <GradeBadge grade={rating.grade} />
+          <span>
+            <strong>{label}</strong>
+            <small>{rating.score}/100 · average of {rating.days} day{rating.days === 1 ? '' : 's'}</small>
+          </span>
+        </div>
+      ) : (
+        <p className="sheets-meta">Not enough days for a {label.toLowerCase()} rating yet.</p>
+      ),
+    })),
+    {
+      id: 'sleep',
+      name: 'Sleep and recovery',
+      body: newest ? (
+        <dl className="wellness-slide-stats">
+          {SLIDE_SLEEP.map((metric) => {
+            const value = String(newest[metric.key] ?? '')
+            return (
+              <div key={String(metric.key)}>
+                <dt>{metric.label}</dt>
+                <dd>{value ? `${formatValue(Number(value))}${metric.unit ? ` ${metric.unit}` : ''}` : '—'}</dd>
+              </div>
+            )
+          })}
+        </dl>
+      ) : (
+        <p className="sheets-meta">No sleep data yet.</p>
+      ),
+    },
+  ]
+  const at = Math.min(index, slides.length - 1)
+  const go = (step: number) => setIndex((current) => (current + step + slides.length) % slides.length)
+
+  return (
+    <article className="info-card admin-card wellness-carousel" aria-roledescription="carousel" aria-label={title}>
+      <div className="admin-card-head">
+        <h3>{title}</h3>
+        <span className="admin-pill">{slides[at].name}</span>
+      </div>
+      <div className="wellness-slide" role="group" aria-roledescription="slide" aria-label={`${at + 1} of ${slides.length}: ${slides[at].name}`}>
+        {slides[at].body}
+      </div>
+      <div className="wellness-carousel-nav">
+        <button type="button" className="section-collapse-btn" aria-label="Previous slide" onClick={() => go(-1)}>
+          <ChevronLeft size={16} aria-hidden="true" />
+        </button>
+        <span className="wellness-dots" role="group" aria-label="Slides">
+          {slides.map((slide, position) => (
+            <button
+              key={slide.id}
+              type="button"
+              className={position === at ? 'is-active' : ''}
+              aria-label={`Show ${slide.name}`}
+              aria-current={position === at}
+              onClick={() => setIndex(position)}
+            />
+          ))}
+        </span>
+        <button type="button" className="section-collapse-btn" aria-label="Next slide" onClick={() => go(1)}>
+          <ChevronRight size={16} aria-hidden="true" />
+        </button>
+      </div>
+    </article>
   )
 }
 

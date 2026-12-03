@@ -127,7 +127,7 @@ afterEach(() => {
 })
 
 describe('type filters', () => {
-  it('offers the filters in order with an icon, and lists everything in one list with its type underneath', async () => {
+  it('offers the filters in order as icons only, and lists everything in one list with its type underneath', async () => {
     api.listLocalTasks.mockResolvedValue([task('w', { title: 'A work thing' }), task('e', { title: 'Odd job', section: 'etc' })])
     renderPage()
 
@@ -140,8 +140,8 @@ describe('type filters', () => {
     expect(await within(all).findByText('Cook Crockpot Lasagna')).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Chores' })).toBeNull()
     const pills = within(screen.getByRole('group', { name: 'Filter by type' })).getAllByRole('button')
-    expect(pills.map((pill) => pill.textContent)).toEqual(['All', 'Training', 'Chores', 'Work', 'Food', 'ETC'])
-    expect(pills.every((pill) => pill.querySelector('svg'))).toBe(true)
+    expect(pills.map((pill) => pill.getAttribute('aria-label'))).toEqual(['All', 'Training', 'Chores', 'Work', 'Food', 'ETC'])
+    expect(pills.every((pill) => pill.querySelector('svg') && !pill.textContent)).toBe(true)
     expect(pills[0].getAttribute('aria-pressed')).toBe('true')
   })
 

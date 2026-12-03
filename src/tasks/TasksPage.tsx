@@ -119,10 +119,10 @@ export function TasksPage({ trainingEditor }: { trainingEditor?: (close: () => v
                 className={`tasks-filter${filter === entry.id ? ' is-active' : ''}`}
                 aria-pressed={filter === entry.id}
                 title={entry.label}
+                aria-label={entry.label}
                 onClick={() => setFilter(entry.id)}
               >
-                <Icon size={15} aria-hidden="true" />
-                <span>{entry.label}</span>
+                <Icon size={16} aria-hidden="true" />
               </button>
             )
           })}

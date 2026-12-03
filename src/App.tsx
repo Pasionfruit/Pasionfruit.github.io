@@ -80,7 +80,7 @@ import { CalendarWeekCard } from './admin/CalendarWeekCard'
 import { MealPlanCard } from './admin/meals/MealPlanCard'
 import { VerseOfTheDayCard } from './admin/VerseOfTheDayCard'
 import { AceLauncher } from './admin/ace/AceLauncher'
-import { GarminWellnessCard } from './admin/GarminCards'
+import { WellnessCarouselCard } from './admin/GarminCards'
 import { FinancePage } from './finance/FinancePage'
 import { OverviewPage } from './overview/OverviewPage'
 import { WorkoutText } from './training/WorkoutText'
@@ -370,7 +370,7 @@ function AdminHealthPage({ googleIdToken = '' }: { googleIdToken?: string }) {
     >
       <div className="health-top">
         <VerseOfTheDayCard title="Verse of the day" />
-        <GarminWellnessCard title="Daily wellness" />
+        <WellnessCarouselCard title="Daily wellness" />
       </div>
       <TrainingLogCard title="Training Log" />
       <TrainingDataCard title="Training" idToken={googleIdToken} />

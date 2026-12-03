@@ -3241,7 +3241,7 @@
   align-items: start;
 }
 .health-top > * { min-width: 0; margin: 0; }
-.health-top:has(.garmin-wellness-card:not(.is-collapsed)) { grid-template-columns: minmax(0, 1fr); }
+
 
 /* The collapsed wellness line: grade, week, a short word, with room between. */
 .garmin-collapsed-note {
@@ -3251,3 +3251,20 @@
   gap: 0.2rem 0.6rem;
 }
 .garmin-collapsed-note .garmin-grade { margin-right: 0; }
+
+/* Daily wellness never folds: a carousel that stretches to the verse card's height. */
+.health-top { align-items: stretch; }
+.health-top > .verse-card, .health-top > .wellness-carousel { height: 100%; }
+.wellness-carousel { display: flex; flex-direction: column; gap: 0.6rem; }
+.wellness-slide { flex: 1; display: flex; align-items: center; min-height: 3.5rem; }
+.wellness-slide-main { display: flex; align-items: center; gap: 0.75rem; }
+.wellness-slide-main > span { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.wellness-slide-main small { color: var(--text-muted); font-size: 0.8rem; line-height: 1.35; }
+.wellness-slide-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem 1rem; margin: 0; width: 100%; }
+.wellness-slide-stats div { display: flex; flex-direction: column; }
+.wellness-slide-stats dt { color: var(--text-muted); font-size: 0.72rem; }
+.wellness-slide-stats dd { margin: 0; font-weight: 700; }
+.wellness-carousel-nav { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.wellness-dots { display: inline-flex; gap: 0.4rem; }
+.wellness-dots button { width: 0.5rem; height: 0.5rem; padding: 0; border: 0; border-radius: 50%; background: var(--border-strong, #bbb); cursor: pointer; }
+.wellness-dots button.is-active { background: var(--accent); }

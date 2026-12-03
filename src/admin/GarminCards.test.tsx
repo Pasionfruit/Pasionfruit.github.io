@@ -7,7 +7,7 @@ const repoMocks = vi.hoisted(() => ({ getGarminWellness: vi.fn(), getRingconnHea
 
 vi.mock('../data/sheets/repositories', () => repoMocks)
 
-import { GarminWellnessCard } from './GarminCards'
+import { GarminWellnessCard, WellnessCarouselCard } from './GarminCards'
 import {
   dailyHealthScores,
   daysBetween,
@@ -242,6 +242,27 @@ describe('GarminWellnessCard', () => {
     const again = screen.getByRole('group', { name: 'Data source' })
     await user.click(within(again).getByRole('button', { name: 'Garmin' }))
     expect(await screen.findByText('9,000')).toBeTruthy()
+  })
+})
+
+describe('WellnessCarouselCard', () => {
+  it('never folds and steps through grade, week, month, quarter and sleep and recovery', async () => {
+    const user = userEvent.setup()
+    repoMocks.getGarminWellness.mockResolvedValue([row(YESTERDAY, { sleep_score: '85', hrv: '60', resting_hr: '50', steps: '9000' })])
+    render(<WellnessCarouselCard title="Daily wellness" />)
+
+    expect(screen.queryByRole('button', { name: /Expand|Collapse/ })).toBeNull()
+    const slide = await screen.findByRole('group', { name: /^1 of 5: Grade/ })
+    expect(slide.querySelector('.garmin-grade')).toBeTruthy()
+
+    for (const name of ['Week', 'Month', 'Quarter']) {
+      await user.click(screen.getByRole('button', { name: 'Next slide' }))
+      expect(screen.getByRole('group', { name: new RegExp(`: ${name}$`) })).toBeTruthy()
+    }
+    await user.click(screen.getByRole('button', { name: 'Next slide' }))
+    expect(screen.getByRole('group', { name: /Sleep and recovery$/ }).textContent).toContain('Sleep score')
+    await user.click(screen.getByRole('button', { name: 'Next slide' }))
+    expect(screen.getByRole('group', { name: /^1 of 5/ })).toBeTruthy()
   })
 })
 

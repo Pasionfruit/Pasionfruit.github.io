@@ -89,10 +89,11 @@ export function AddLocalTaskForm({
               type="button"
               className={`tasks-filter${section === id ? ' is-active' : ''}`}
               aria-pressed={section === id}
+              aria-label={SECTION_LABELS[id]}
+              title={SECTION_LABELS[id]}
               onClick={() => setSection(id)}
             >
-              <Icon size={15} aria-hidden="true" />
-              <span>{SECTION_LABELS[id]}</span>
+              <Icon size={16} aria-hidden="true" />
             </button>
           )
         })}
