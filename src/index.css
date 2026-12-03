@@ -87,7 +87,7 @@
   --text-accent: #2dd4bf;
   --accent-hover: #5eead4;
   --accent-contrast: #042f2e;
-  --accent-soft: color-mix(in srgb, #2dd4bf 12%, transparent);
+  --accent-soft: color-mix(in srgb, #2dd4bf 7%, transparent);
   --focus-ring: color-mix(in srgb, #2dd4bf 45%, transparent);
 
   --success: #4ade80;

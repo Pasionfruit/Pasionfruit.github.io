@@ -148,6 +148,9 @@ export function summarizeTransactions(reply) {
     page: number(reply?.page) ?? 1,
     perPage: number(reply?.per_page) ?? rows.length,
     rows: rows.map((row) => ({
+      // The finance app's own id, only so a purchase can be flagged for splitting.
+      id: text(row.id),
+      splitState: ['needs_split', 'open', 'done'].includes(row.split_state) ? row.split_state : '',
       date: text(row.date),
       name: scrubName(row.merchant_name) || scrubName(row.name),
       amount: number(row.amount),

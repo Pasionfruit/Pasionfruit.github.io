@@ -68,7 +68,7 @@ export function DayPlanner({
 }) {
   const isToday = date === today
   const [isFormOpen, setIsFormOpen] = useState(false)
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed, setCollapsed] = useState(true)
   const [what, setWhat] = useState(CUSTOM)
   const [customTitle, setCustomTitle] = useState('')
   const [customSection, setCustomSection] = useState<TaskSection | ''>('')

@@ -31,3 +31,6 @@
 .news-slide-list a { color: var(--text-strong); font-weight: 600; text-decoration: none; }
 .news-slide-list a:hover { text-decoration: underline; }
 .news-slide-meta { display: block; margin-top: 0.1rem; font-size: 0.78rem; color: var(--text-muted); }
+
+/* The countdown sits in the page's own card, so its inner card drops its frame. */
+.overview-countdown .countdown-card { border: 0; padding: 0; background: none; box-shadow: none; margin: 0; }

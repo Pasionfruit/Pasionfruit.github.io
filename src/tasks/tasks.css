@@ -1478,3 +1478,39 @@ span.task-check::before {
   /* Icons alone for the types on a phone, so all six fit beside the day buttons. */
   .tasks-toolbar .tasks-filters .tasks-filter span { display: none; }
 }
+
+/* The drag handle: six dots at the left of a row, in place of a bullet. */
+.task-grip {
+  flex-shrink: 0;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.3rem;
+  height: 1.6rem;
+  margin: 0 -0.1rem 0 -0.2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--text-faint);
+  cursor: grab;
+  touch-action: none;
+}
+.task-grip:hover { color: var(--text-muted); background: var(--surface-2); }
+.task-grip:focus-visible { outline: 2px solid var(--focus-ring); }
+.task-item.is-dragging .task-grip { cursor: grabbing; }
+
+/* Dark mode: a selected pill is a soft wash of the accent, not a bright teal block. */
+:root[data-theme='dark'] .tasks-tab.is-active,
+:root[data-theme='dark'] .tasks-filter.is-active {
+  border-color: color-mix(in srgb, var(--accent) 16%, transparent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  color: color-mix(in srgb, var(--accent) 70%, var(--text));
+}
+
+/* Under All, a row wears its type's accent: a bar at the left and a tinted type label. */
+.task-row[data-section='food'] { --row-accent: var(--accent-cooking); }
+.task-row[data-section='training'] { --row-accent: var(--accent-health); }
+.task-row[data-section='food'], .task-row[data-section='training'] { box-shadow: inset 3px 0 0 var(--row-accent); }
+.task-row[data-section='food'] .task-desc, .task-row[data-section='training'] .task-desc { color: color-mix(in srgb, var(--row-accent) 70%, var(--text-muted)); }

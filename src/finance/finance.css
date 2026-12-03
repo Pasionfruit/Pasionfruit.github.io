@@ -22,3 +22,16 @@
 .finance-big { text-decoration: underline; text-decoration-color: var(--page-accent); text-decoration-thickness: 3px; text-underline-offset: 6px; }
 .finance-card { border-color: color-mix(in srgb, var(--page-accent) 40%, var(--border)); }
 .person-picker-options { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+
+.finance-overview { display: grid; gap: 0.1rem; }
+.finance-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.8rem; margin: 0.7rem 0 0; padding-top: 0.7rem; border-top: 1px solid var(--border); }
+.finance-stats div { min-width: 0; }
+.finance-stats dt { font-size: 0.78rem; opacity: 0.7; }
+.finance-stats dd { margin: 0.15rem 0 0; font-size: 1.2rem; font-weight: 600; }
+.finance-amount { display: inline-flex; align-items: center; gap: 0.5rem; white-space: nowrap; }
+.finance-splits { list-style: none; margin: 0.6rem 0 0; padding: 0; display: grid; gap: 0.8rem; }
+.finance-split { display: grid; gap: 0.4rem; padding-bottom: 0.7rem; border-bottom: 1px solid var(--border); }
+.finance-split:last-child { border-bottom: 0; padding-bottom: 0; }
+.finance-split-form { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.finance-split-form input { min-width: 0; flex: 1 1 8rem; }
+.finance-paid { display: inline-flex; align-items: center; gap: 0.5rem; }

@@ -36,6 +36,8 @@ const transactions = (page: number) => ({
   page,
   perPage: 7,
   rows: Array.from({ length: page === 3 ? 1 : 7 }, (_, index) => ({
+    id: `tx-${page}-${index + 1}`,
+    splitState: '',
     date: '2026-12-01',
     name: `Shop ${page}-${index + 1}`,
     amount: -10 * (index + 1),
@@ -56,6 +58,19 @@ function serve(overrides: Record<string, unknown> = {}) {
     if (path === '/finance/summary') return summary
     const page = /page=(\d+)/.exec(path)
     if (path.startsWith('/finance/transactions')) return transactions(Number(page?.[1] ?? 1))
+    if (path === '/finance/splits') {
+      return {
+        items: [
+          {
+            id: 3, direction: 'owed_to_me', state: 'open', name: 'Dinner out', date: '2026-12-01', amount: 80, outstanding: 40,
+            shares: [{ id: 9, person: 'Ciara', amount: 40, settled: false }],
+          },
+        ],
+        suggestions: ['Ciara'],
+        toSplit: 0, owedToMe: 40, iOwe: 0,
+        people: [{ name: 'Ciara', balance: 40 }],
+      }
+    }
     if (path === '/finance/goals') {
       return { goals: [{ title: 'Trip fund', target: 2000, saved: 500, date: '2027-06-01', left: 1500, status: 'on_track' }] }
     }
@@ -72,30 +87,28 @@ afterEach(() => {
 })
 
 describe('FinancePage', () => {
-  it('hides the numbers until asked, then shows and hides them again', async () => {
-    const user = userEvent.setup()
+  it('shows the numbers at once, with net worth, cash, investments, debt and income in one container', async () => {
     serve()
     render(<FinancePage />)
 
-    await screen.findByText('Net worth')
-    expect(screen.queryByText('$123,456')).toBeNull()
-    expect(document.body.textContent).not.toContain('123,456')
-
-    await user.click(screen.getByRole('button', { name: /Show numbers/ }))
-    expect(screen.getByText('$123,456')).toBeTruthy()
-    expect(screen.getByText(/−\$500 in 30 days/)).toBeTruthy()
-
-    await user.click(screen.getByRole('button', { name: /Hide numbers/ }))
-    expect(screen.queryByText('$123,456')).toBeNull()
+    const money = await screen.findByRole('region', { name: 'Money' })
+    expect(within(money).getByText('Net worth')).toBeTruthy()
+    expect(within(money).getByText('$123,456')).toBeTruthy()
+    expect(within(money).getByText(/−\$500 in 30 days/)).toBeTruthy()
+    for (const label of ['Cash', 'Investments', 'Debt', 'Income this month']) {
+      expect(within(money).getByText(label)).toBeTruthy()
+    }
+    expect(within(money).getByText('$5,000')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Show numbers|Hide numbers/ })).toBeNull()
   })
 
-  it('lists what is due and names a bank to reconnect', async () => {
+  it('has no Coming up card, but still names a bank to reconnect', async () => {
     serve()
     render(<FinancePage />)
 
-    expect(await screen.findByText(/Card One due/)).toBeTruthy()
-    expect(screen.getByText(/Spotify/)).toBeTruthy()
-    expect(screen.getByText(/Needs reconnecting: Some Bank/)).toBeTruthy()
+    expect(await screen.findByText(/Needs reconnecting: Some Bank/)).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Coming up' })).toBeNull()
+    expect(screen.queryByText(/Card One due/)).toBeNull()
   })
 
   it('says so when the tasks server is off', async () => {
@@ -105,7 +118,7 @@ describe('FinancePage', () => {
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('The tasks server is not running'))
   })
 
-  it('lists recent transactions seven to a page and pages through them, amounts hidden until shown', async () => {
+  it('lists recent transactions seven to a page and pages through them', async () => {
     const user = userEvent.setup()
     serve()
     render(<FinancePage />)
@@ -114,7 +127,7 @@ describe('FinancePage', () => {
     expect(await within(card).findByText('Shop 1-1')).toBeTruthy()
     expect(within(card).getAllByRole('listitem')).toHaveLength(7)
     expect(within(card).getByText('Page 1 of 3')).toBeTruthy()
-    expect(within(card).queryByText('-$10.00')).toBeNull()
+    expect(within(card).getByText('-$10.00')).toBeTruthy()
 
     await user.click(within(card).getByRole('button', { name: 'Older transactions' }))
     expect(await within(card).findByText('Shop 2-1')).toBeTruthy()
@@ -123,23 +136,80 @@ describe('FinancePage', () => {
     expect(await within(card).findByText('Shop 3-1')).toBeTruthy()
     expect(within(card).getAllByRole('listitem')).toHaveLength(1)
     expect((within(card).getByRole('button', { name: 'Older transactions' }) as HTMLButtonElement).disabled).toBe(true)
-
-    await user.click(screen.getByRole('button', { name: /Show numbers/ }))
-    expect(within(card).getByText('-$10.00')).toBeTruthy()
   })
 
-  it('shows goals as progress, with the dollars hidden until shown', async () => {
+  it('folds the transactions, the splits and the goals away', async () => {
     const user = userEvent.setup()
+    serve()
+    render(<FinancePage />)
+
+    for (const name of ['Recent transactions', 'Splits', 'Goals']) {
+      const card = await screen.findByRole('region', { name })
+      const toggle = within(card).getByRole('button', { name })
+      expect(toggle.getAttribute('aria-expanded')).toBe('true')
+      await user.click(toggle)
+      expect(toggle.getAttribute('aria-expanded')).toBe('false')
+      expect(within(card).queryByRole('list')).toBeNull()
+    }
+  })
+
+  it('shows goals as progress with the dollars', async () => {
     serve()
     render(<FinancePage />)
 
     const card = await screen.findByRole('region', { name: 'Goals' })
     expect(await within(card).findByText('Trip fund')).toBeTruthy()
     expect(within(card).getByText('25%')).toBeTruthy()
-    expect(card.textContent).not.toContain('$500')
-
-    await user.click(screen.getByRole('button', { name: /Show numbers/ }))
     expect(card.textContent).toContain('$500 of $2,000')
+  })
+
+  it('flags a purchase to split, then reads the splits again', async () => {
+    const user = userEvent.setup()
+    serve()
+    render(<FinancePage />)
+
+    const card = await screen.findByRole('region', { name: 'Recent transactions' })
+    await user.click(await within(card).findByRole('button', { name: 'Split Shop 1-1' }))
+
+    expect(api.request).toHaveBeenCalledWith('/finance/splits', {
+      method: 'POST',
+      body: JSON.stringify({ transactionId: 'tx-1-1' }),
+    })
+    await waitFor(() => expect(api.request.mock.calls.filter(([path]) => path === '/finance/splits').length).toBeGreaterThan(2))
+  })
+
+  it('shows what is owed and ticks a share paid back', async () => {
+    const user = userEvent.setup()
+    serve()
+    render(<FinancePage />)
+
+    const card = await screen.findByRole('region', { name: 'Splits' })
+    expect(await within(card).findByText(/Owed to you \$40\.00/)).toBeTruthy()
+    expect(within(card).getByText('Dinner out')).toBeTruthy()
+    await user.click(within(card).getByRole('checkbox', { name: /Ciara owes you/ }))
+    expect(api.request).toHaveBeenCalledWith('/finance/splits/3/shares/9', {
+      method: 'PATCH',
+      body: JSON.stringify({ settled: true }),
+    })
+  })
+
+  it('splits a new purchase with a person for half by default', async () => {
+    const user = userEvent.setup()
+    serve({
+      '/finance/splits': {
+        items: [{ id: 5, direction: 'owed_to_me', state: 'needs_split', name: 'Groceries run', date: '2026-12-01', amount: 90, outstanding: 0, shares: [] }],
+        suggestions: ['Ciara'],
+        toSplit: 1, owedToMe: 0, iOwe: 0, people: [],
+      },
+    })
+    render(<FinancePage />)
+
+    const card = await screen.findByRole('region', { name: 'Splits' })
+    await user.click(await within(card).findByRole('button', { name: 'Save split' }))
+    expect(api.request).toHaveBeenCalledWith('/finance/splits/5', {
+      method: 'PATCH',
+      body: JSON.stringify({ shares: [{ person: 'Ciara', amount: 45 }] }),
+    })
   })
 
   it('lists the grocery list, what is left to buy first and the ticked ones counted', async () => {

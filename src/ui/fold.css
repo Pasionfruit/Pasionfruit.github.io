@@ -1,0 +1,7 @@
+.fold-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.fold-toggle {
+  display: inline-flex; align-items: center; gap: 0.35rem; padding: 0; border: 0; background: none;
+  color: inherit; font: inherit; font-size: 0.8rem; opacity: 0.8; cursor: pointer;
+}
+.fold-toggle:hover { opacity: 1; }
+.fold-body { margin-top: 0.4rem; }

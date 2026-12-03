@@ -6,4 +6,5 @@
 !services/tasks/food.js
 !services/tasks/recurrence.js
 !services/tasks/people.js
+!services/tasks/splits.js
 !services/tasks/finance.js

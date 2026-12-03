@@ -493,10 +493,10 @@ describe('admin routing', () => {
     expect(hrefs).toEqual(adminDashboards.map((dashboard) => dashboard.path))
   })
 
-  it('renders the Finance tab for the admin account, numbers hidden until asked', async () => {
+  it('renders the Finance tab for the admin account', async () => {
     renderAt('/admin/finance', ADMIN_EMAIL)
     expect(pageTitle()).toBe('Finance')
-    expect(await screen.findByRole('button', { name: /Show numbers/ })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Refresh finance' })).toBeTruthy()
   })
 
   it('sends the retired /admin/training to Health', async () => {

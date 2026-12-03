@@ -29,6 +29,7 @@ import {
   fetchFinanceTransactions,
 } from './finance.js'
 import { forPerson, personOf } from './people.js'
+import { changeSplit, deleteSplit, fetchSplits, flagSplit, SplitInputError, settleShare } from './splits.js'
 import { createBlock, deleteBlock, deleteBlocksForTask, readBlocks, updateBlock } from './blocks.js'
 import { createTask, deleteTask, readTasks, reorderTasks, TaskInputError, updateTask } from './store.js'
 
@@ -206,6 +207,31 @@ export async function handle(request, response) {
       return send(request, response, status, payload)
     }
 
+    if (path === '/finance/splits' && request.method === 'GET') {
+      const { status, payload } = await fetchSplits(FINANCE_API_URL)
+      return send(request, response, status, payload)
+    }
+    if (path === '/finance/splits' && request.method === 'POST') {
+      const { status, payload } = await flagSplit(FINANCE_API_URL, await readBody(request))
+      return send(request, response, status, payload)
+    }
+    const splitMatch = /^\/finance\/splits\/(\d{1,9})$/.exec(path)
+    if (splitMatch && request.method === 'PATCH') {
+      const body = await readBody(request)
+      const kind = Array.isArray(body?.shares) ? 'shares' : 'done'
+      const { status, payload } = await changeSplit(FINANCE_API_URL, splitMatch[1], kind, body)
+      return send(request, response, status, payload)
+    }
+    if (splitMatch && request.method === 'DELETE') {
+      const { status, payload } = await deleteSplit(FINANCE_API_URL, splitMatch[1])
+      return send(request, response, status, payload)
+    }
+    const shareMatch = /^\/finance\/splits\/(\d{1,9})\/shares\/(\d{1,9})$/.exec(path)
+    if (shareMatch && request.method === 'PATCH') {
+      const { status, payload } = await settleShare(FINANCE_API_URL, shareMatch[1], shareMatch[2], await readBody(request))
+      return send(request, response, status, payload)
+    }
+
     if (path === '/finance/goals' && request.method === 'GET') {
       const { status, payload } = await fetchFinanceGoals(FINANCE_API_URL)
       return send(request, response, status, payload)
@@ -223,7 +249,7 @@ export async function handle(request, response) {
 
     return send(request, response, 404, { error: 'Not found.' })
   } catch (error) {
-    if (error instanceof TaskInputError) return send(request, response, 400, { error: error.message })
+    if (error instanceof TaskInputError || error instanceof SplitInputError) return send(request, response, 400, { error: error.message })
     console.error(error)
     return send(request, response, 500, { error: error instanceof Error ? error.message : 'Server error.' })
   }

@@ -212,21 +212,21 @@ describe('summarizeTransactions', () => {
     ],
   })
 
-  it('keeps date, name, amount, category and pending only', () => {
+  it('keeps the id (to flag a split), split state, date, name, amount, category and pending only', () => {
     expect(summarizeTransactions(reply())).toEqual({
       total: 120,
       page: 2,
       perPage: 7,
       rows: [
-        { date: '2026-12-01', name: 'Corner Cafe', amount: -12.5, category: 'Food and drink', pending: true },
-        { date: '2026-11-30', name: 'Paycheck', amount: 40, category: 'Income', pending: false },
+        { id: 'secret-id', splitState: 'open', date: '2026-12-01', name: 'Corner Cafe', amount: -12.5, category: 'Food and drink', pending: true },
+        { id: '', splitState: '', date: '2026-11-30', name: 'Paycheck', amount: 40, category: 'Income', pending: false },
       ],
     })
   })
 
-  it('leaves out accounts, card digits, banks, notes and ids', () => {
+  it('leaves out accounts, card digits, banks and notes', () => {
     const json = JSON.stringify(summarizeTransactions(reply()))
-    for (const secret of ['Checking', '4321', 'Some Bank', 'private note', 'secret-id', 'POS DEBIT', '999', 'split']) {
+    for (const secret of ['Checking', '4321', 'Some Bank', 'private note', 'POS DEBIT', '999', 'logo']) {
       expect(json).not.toContain(secret)
     }
   })

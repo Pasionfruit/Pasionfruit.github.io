@@ -5,6 +5,7 @@ import { CiaraDashboard } from '../admin/ciara/CiaraDashboard'
 import { needsAttention } from '../admin/chores/choreStatus'
 import { formatDayLabel, todayKey } from '../data/todoist/dates'
 import { adminDashboardsById } from '../siteContent'
+import { Fold } from '../ui/Fold'
 import { TenDayForecast } from '../weather/TenDayForecast'
 import type { WeatherHook } from '../weather/useWeather'
 import '../weather/weather.css'
@@ -61,12 +62,16 @@ export function OverviewPage({ idToken = '', countdown }: { idToken?: string; co
       </div>
 
       {weather ? (
-        <section className="overview-card" aria-label="Ten day forecast">
+        <Fold title="Weather" className="overview-card">
           <TenDayForecast coords={weather.coords} place={weather.place} onLocate={weather.retry} />
-        </section>
+        </Fold>
       ) : null}
 
-      {countdown}
+      {countdown ? (
+        <section className="overview-card overview-countdown" aria-label="Next event">
+          {countdown}
+        </section>
+      ) : null}
 
       {!data ? <p className="sheets-meta">Loading overview…</p> : null}
 

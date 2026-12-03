@@ -97,6 +97,14 @@ function renderPage() {
 
 const region = (name: string) => screen.getByRole('region', { name })
 
+/** The hourly plan starts folded; this opens it and hands back its region. */
+async function openPlan() {
+  const plan = await screen.findByRole('region', { name: 'Hourly plan' })
+  const toggle = within(plan).getByRole('button', { name: /Hourly plan/ })
+  if (toggle.getAttribute('aria-expanded') === 'false') await userEvent.click(toggle)
+  return plan
+}
+
 beforeEach(() => {
   api.listLocalTasks.mockResolvedValue([])
   api.createLocalTask.mockImplementation(async (draft) => task('new', { ...draft, createdAt: new Date().toISOString() }))
@@ -164,7 +172,7 @@ describe('type filters', () => {
       block({ id: 'f', title: 'Cook dinner', section: 'food', start: '18:00', end: '19:00' }),
     ])
     renderPage()
-    const plan = await screen.findByRole('region', { name: 'Hourly plan' })
+    const plan = await openPlan()
     expect(await within(plan).findByText('Cook dinner')).toBeTruthy()
     expect(within(plan).getByText('Deep work')).toBeTruthy()
 
@@ -319,7 +327,7 @@ describe('hourly plan', () => {
   async function openForm() {
     const user = userEvent.setup()
     renderPage()
-    const plan = await screen.findByRole('region', { name: 'Hourly plan' })
+    const plan = await openPlan()
     await user.click(within(plan).getByRole('button', { name: 'Add block' }))
     return { user, plan }
   }
@@ -342,7 +350,7 @@ describe('hourly plan', () => {
   it('opens the form at the hour that was clicked', async () => {
     const user = userEvent.setup()
     renderPage()
-    const plan = await screen.findByRole('region', { name: 'Hourly plan' })
+    const plan = await openPlan()
 
     await user.click(within(plan).getByRole('button', { name: 'Plan something at 2 PM' }))
 
@@ -401,7 +409,7 @@ describe('hourly plan', () => {
     const user = userEvent.setup()
     api.listBlocks.mockResolvedValue([block()])
     renderPage()
-    const plan = await screen.findByRole('region', { name: 'Hourly plan' })
+    const plan = await openPlan()
     await within(plan).findByText('Deep work')
 
     await user.click(within(plan).getByRole('button', { name: 'Remove Deep work from the plan' }))
@@ -435,7 +443,7 @@ describe('when the tasks server is off', () => {
     expect(await within(region('All tasks')).findByText(/Easy Run/)).toBeTruthy()
     expect(await within(region('All tasks')).findByText('Vacuum')).toBeTruthy()
     expect(within(region('Hourly plan')).getByText(/tasks server is off/)).toBeTruthy()
-    expect((within(region('Hourly plan')).getByRole('button', { name: 'Add block' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((within(await openPlan()).getByRole('button', { name: 'Add block' }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: 'Add task' }) as HTMLButtonElement).disabled).toBe(true)
   })
 })
@@ -508,8 +516,31 @@ describe('late tasks and ordering', () => {
   })
 })
 
+describe('rearranging All', () => {
+  it('puts a grip on a meal too, and remembers where it was dragged', async () => {
+    const user = userEvent.setup()
+    window.localStorage.removeItem('tasks-all-order')
+    api.listLocalTasks.mockResolvedValue([task('a', { title: 'First' })])
+    renderPage()
+    const all = await screen.findByRole('region', { name: 'All tasks' })
+    await within(all).findByText('First')
+
+    const grip = await within(all).findByRole('button', { name: 'Reorder Cook Crockpot Lasagna' })
+    grip.focus()
+    await user.keyboard('{ArrowDown}')
+
+    // The meal stood first; one step down, it now follows the first workout.
+    const saved: string[] = JSON.parse(window.localStorage.getItem('tasks-all-order') ?? '[]')
+    expect(saved[0]).toMatch(/^workout:/)
+    expect(saved[1]).toMatch(/^meal:/)
+    const titles = [...all.querySelectorAll('.task-title')].map((node) => node.textContent ?? '')
+    expect(titles.findIndex((title) => title.startsWith('Cook'))).toBe(1)
+    window.localStorage.removeItem('tasks-all-order')
+  })
+})
+
 describe('collapsing the hourly plan', () => {
-  it('folds to what the current hour holds, or says nothing is scheduled', async () => {
+  it('starts folded to what the current hour holds, or says nothing is scheduled, and opens on a click', async () => {
     const user = userEvent.setup()
     const now = new Date()
     const pad = (n: number) => String(n).padStart(2, '0')
@@ -519,11 +550,14 @@ describe('collapsing the hourly plan', () => {
     )
     renderPage()
     const plan = await screen.findByRole('region', { name: 'Hourly plan' })
-    await within(plan).findByText('Right now')
+
+    expect(within(plan).getByRole('button', { name: /Hourly plan/ }).getAttribute('aria-expanded')).toBe('false')
+    expect(within(plan).queryByRole('button', { name: /Plan something at/ })).toBeNull()
+    await waitFor(() =>
+      expect(within(plan).getByRole('status').textContent).toMatch(startHour >= 23 ? /Nothing scheduled/ : /Now:\s*Right now/),
+    )
 
     await user.click(within(plan).getByRole('button', { name: /Hourly plan/ }))
-
-    expect(within(plan).queryByRole('button', { name: /Plan something at/ })).toBeNull()
-    expect(within(plan).getByRole('status').textContent).toMatch(startHour >= 23 ? /Nothing scheduled/ : /Now:\s*Right now/)
+    expect(within(plan).getAllByRole('button', { name: /Plan something at/ }).length).toBeGreaterThan(0)
   })
 })

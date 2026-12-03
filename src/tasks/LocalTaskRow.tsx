@@ -67,7 +67,8 @@ export function LocalTaskRow({
   const late = !task.done && Boolean(task.due) && task.due < today
 
   return (
-    <div className="task-row">
+    <div className="task-row" data-section={showCategory ? task.section : undefined}>
+      {grip}
       <button
         type="button"
         className="task-check"
@@ -94,7 +95,6 @@ export function LocalTaskRow({
       </div>
       {late ? <span className="task-chip task-date is-overdue task-late-date-chip">{formatDayLabel(task.due)}</span> : null}
       {late ? <Reschedule task={task} today={today} store={store} /> : null}
-      {grip}
       <button
         type="button"
         className="task-btn"
