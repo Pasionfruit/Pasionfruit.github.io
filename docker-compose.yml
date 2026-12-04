@@ -1,6 +1,9 @@
 services:
   web:
-    build: .
+    build:
+      context: .
+      args:
+        VITE_TASKS_API_URL: https://tasks.tail48163e.ts.net
     ports:
       - "8090:80"
     restart: unless-stopped

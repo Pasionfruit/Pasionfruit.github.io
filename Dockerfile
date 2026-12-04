@@ -5,6 +5,9 @@ COPY package*.json ./
 RUN npm ci
 # .env is copied in so Vite bakes the VITE_* values into the bundle (see .dockerignore).
 COPY . .
+# Where the browser finds the tasks server; a build arg so the tailnet address stays out of .env.
+ARG VITE_TASKS_API_URL
+ENV VITE_TASKS_API_URL=$VITE_TASKS_API_URL
 RUN npm run build
 
 FROM nginx:alpine
