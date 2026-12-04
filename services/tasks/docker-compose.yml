@@ -19,6 +19,8 @@ services:
     restart: always
     env_file: .env
     environment:
+      # Finished tasks are cleared at local midnight, so the container needs the local zone.
+      TZ: America/New_York
       # Through POV's web container (Caddy strips /api), so no shared Docker network is needed.
       POV_API_URL: http://host.docker.internal:8380/api
       # The finance app, which answers to host.docker.internal with its password off. Read-only here.

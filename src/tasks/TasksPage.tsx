@@ -45,7 +45,14 @@ function Section({ section, count, children }: { section: TaskSection; count: nu
  * holds one-off tasks of its own, and Work is only those. Those tasks and the
  * hourly blocks live in files on the homelab, served by services/tasks.
  */
-export function TasksPage({ trainingEditor }: { trainingEditor?: (close: () => void) => ReactNode }) {
+export function TasksPage({
+  trainingEditor,
+  onCompleteWorkout,
+}: {
+  trainingEditor?: (close: () => void) => ReactNode
+  /** Saves a hand tick on a planned workout (needs the admin sign-in); without it the slots are read-only. */
+  onCompleteWorkout?: (date: string, field: 'morning' | 'evening', done: boolean) => Promise<void>
+}) {
   // Everything here is kept on the homelab by the tasks server, which needs no login.
   const store = useLocalTasks()
   const [filter, setFilter] = useState<TypeFilter>('all')
@@ -221,6 +228,11 @@ export function TasksPage({ trainingEditor }: { trainingEditor?: (close: () => v
               unplanned={training.unplanned}
               error={training.error}
               isLoading={training.isLoading}
+              onComplete={
+                onCompleteWorkout
+                  ? (slot, done) => void onCompleteWorkout(date, slot.field, done).then(() => setRefreshKey((key) => key + 1))
+                  : undefined
+              }
             />
           </Section>
         ) : null}

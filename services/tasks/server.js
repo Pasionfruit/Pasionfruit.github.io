@@ -31,7 +31,7 @@ import {
 import { forPerson, personOf } from './people.js'
 import { changeSplit, deleteSplit, fetchSplits, flagSplit, SplitInputError, settleShare } from './splits.js'
 import { createBlock, deleteBlock, deleteBlocksForTask, readBlocks, updateBlock } from './blocks.js'
-import { createTask, deleteTask, readTasks, reorderTasks, TaskInputError, updateTask } from './store.js'
+import { createTask, deleteTask, purgeDone, readTasks, reorderTasks, TaskInputError, updateTask } from './store.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
@@ -127,6 +127,7 @@ export async function handle(request, response) {
 
   try {
     if (path === '/tasks' && request.method === 'GET') {
+      purgeDone(DATA_FILE)
       return send(request, response, 200, { tasks: forPerson(readTasks(DATA_FILE), personOf(request)) })
     }
     if (path === '/tasks' && request.method === 'POST') {

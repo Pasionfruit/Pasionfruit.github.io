@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { forPerson } from './people.js'
-import { createTask, deleteTask, readTasks, reorderTasks, TaskInputError, updateTask } from './store.js'
+import { createTask, deleteTask, purgeDone, readTasks, reorderTasks, TaskInputError, updateTask } from './store.js'
 
 let dir
 let file
@@ -120,5 +120,21 @@ describe('people', () => {
     expect(other.owner).toBe('abe')
     expect(forPerson([{ id: 'old' }, mine, other], 'abe').map((task) => task.id)).toEqual(['old', other.id])
     expect(forPerson([{ id: 'old' }, mine, other], 'ciara')).toEqual([mine])
+  })
+})
+
+describe('purgeDone', () => {
+  it('keeps a task ticked today or yesterday and clears one ticked the day before', () => {
+    const now = new Date(2026, 11, 5, 9, 0)
+    const make = (title, doneAt) => ({ ...createTask(file, { title, section: 'work' }), done: true, doneAt: doneAt.toISOString() })
+    const tasks = [
+      make('today', new Date(2026, 11, 5, 8)),
+      make('yesterday', new Date(2026, 11, 4, 23)),
+      make('older', new Date(2026, 11, 3, 23, 59)),
+    ]
+    writeFileSync(file, JSON.stringify([...tasks, { id: 'open', title: 'open', section: 'work', done: false, doneAt: '' }]))
+
+    expect(purgeDone(file, now)).toBe(1)
+    expect(readTasks(file).map((task) => task.title)).toEqual(['today', 'yesterday', 'open'])
   })
 })

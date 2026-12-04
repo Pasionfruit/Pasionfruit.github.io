@@ -20,6 +20,7 @@ export function TrainingSection({
   unplanned,
   error,
   isLoading,
+  onComplete,
 }: {
   store: LocalTasksStore
   date: string
@@ -28,6 +29,8 @@ export function TrainingSection({
   unplanned: GarminHealthRecord[]
   error: string
   isLoading: boolean
+  /** Ticks a slot by hand; left out where there is no sign-in to save it with. */
+  onComplete?: (slot: WorkoutSlot, done: boolean) => void
 }) {
   const isToday = date === today
   const hasAnything = slots.length > 0 || unplanned.length > 0
@@ -42,10 +45,25 @@ export function TrainingSection({
       {error ? <p className="sheets-error">{error}</p> : null}
 
       <ul className="task-list">
-        {slots.map((slot) => (
+        {slots.map((slot) => {
+          const isDone = Boolean(slot.activity) || slot.completed
+          // Garmin's tick is the recording itself; only a hand tick can be taken back.
+          const canTick = isToday && Boolean(onComplete) && !slot.activity
+          return (
           <li key={slot.label} className="task-item" data-depth="0">
-            <div className={`task-row${slot.activity ? ' is-done' : ''}`}>
-              <span className={`task-check${slot.activity ? ' is-done' : ''}`} data-priority="4" aria-hidden="true" />
+            <div className={`task-row${isDone ? ' is-done' : ''}`}>
+              {canTick ? (
+                <button
+                  type="button"
+                  className={`task-check${isDone ? ' is-done' : ''}`}
+                  data-priority="4"
+                  aria-pressed={isDone}
+                  aria-label={`${isDone ? 'Mark not done' : 'Mark done'}: ${slot.label} workout`}
+                  onClick={() => onComplete?.(slot, !slot.completed)}
+                />
+              ) : (
+                <span className={`task-check${isDone ? ' is-done' : ''}`} data-priority="4" aria-hidden="true" />
+              )}
               <div className="task-body">
                 <p className="task-title">
                   <span className="tasks-subtle">{slot.label} · </span>
@@ -57,6 +75,10 @@ export function TrainingSection({
                       <>
                         <Check size={12} aria-hidden="true" /> {describeGarminActivity(slot.activity)}
                       </>
+                    ) : slot.completed ? (
+                      <>
+                        <Check size={12} aria-hidden="true" /> Done
+                      </>
                     ) : (
                       'Not yet'
                     )}
@@ -65,7 +87,8 @@ export function TrainingSection({
               </div>
             </div>
           </li>
-        ))}
+          )
+        })}
         {unplanned.map((activity, index) => (
           <li key={activity.activity_id || `unplanned-${index}`} className="task-item" data-depth="0">
             <div className="task-row is-done">

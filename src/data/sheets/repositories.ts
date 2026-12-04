@@ -461,7 +461,7 @@ export async function setCountryVisited(idToken: string, countryId: string, visi
 
 export async function upsertTrainingRecord(
   idToken: string,
-  input: { date: string; morningWorkout: string; eveningWorkout: string },
+  input: { date: string; morningWorkout: string; eveningWorkout: string; completedMorning?: boolean; completedEvening?: boolean },
 ) {
   const rows = await getTrainingRecords()
   const existing = rows.find((row) => sameDateKey(row.date, input.date))
@@ -472,8 +472,8 @@ export async function upsertTrainingRecord(
       date: existing.date ?? input.date,
       morning_workout: input.morningWorkout,
       evening_workout: input.eveningWorkout,
-      completed_morning: existing.completed_morning,
-      completed_evening: existing.completed_evening,
+      completed_morning: input.completedMorning ?? existing.completed_morning,
+      completed_evening: input.completedEvening ?? existing.completed_evening,
     })
     return
   }
@@ -486,8 +486,8 @@ export async function upsertTrainingRecord(
     date: input.date,
     morning_workout: input.morningWorkout,
     evening_workout: input.eveningWorkout,
-    completed_morning: false,
-    completed_evening: false,
+    completed_morning: input.completedMorning ?? false,
+    completed_evening: input.completedEvening ?? false,
   })
 }
 

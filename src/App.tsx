@@ -397,7 +397,23 @@ function AdminBarePage({ dashboard, children }: { dashboard: AdminDashboardId; c
 function AdminTasksPage({ googleIdToken = '' }: { googleIdToken?: string }) {
   return (
     <AdminBarePage dashboard="tasks">
-      <TasksPage trainingEditor={() => <TrainingDaysEditor idToken={googleIdToken} />} />
+      <TasksPage
+        trainingEditor={() => <TrainingDaysEditor idToken={googleIdToken} />}
+        onCompleteWorkout={
+          googleIdToken
+            ? async (date, field, done) => {
+                const [year, month, day] = date.split('-').map(Number)
+                const row = mergeTrainingLog(await getTrainingRecords()).find((entry) => toDateOnlyKey(entry.date) === date)
+                await upsertTrainingRecord(googleIdToken, {
+                  date: `${month}/${day}/${year}`,
+                  morningWorkout: row?.morning_workout ?? '',
+                  eveningWorkout: row?.evening_workout ?? '',
+                  ...(field === 'morning' ? { completedMorning: done } : { completedEvening: done }),
+                })
+              }
+            : undefined
+        }
+      />
     </AdminBarePage>
   )
 }

@@ -134,6 +134,19 @@ export function updateTask(file, id, patch, now = new Date()) {
   return next
 }
 
+/**
+ * Drops finished tasks once the day after they were ticked has gone by: done on the 3rd, gone from
+ * the start of the 5th. (The page already hides a done task the next day; this clears the file.)
+ * Days are the server's local days, so the container's TZ decides when midnight is.
+ */
+export function purgeDone(file, now = new Date()) {
+  const tasks = readList(file)
+  const cutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime()
+  const kept = tasks.filter((task) => !(task.done && task.doneAt && new Date(task.doneAt).getTime() < cutoff))
+  if (kept.length !== tasks.length) writeList(file, kept)
+  return tasks.length - kept.length
+}
+
 export function deleteTask(file, id) {
   const tasks = readList(file)
   const kept = tasks.filter((task) => task.id !== id)

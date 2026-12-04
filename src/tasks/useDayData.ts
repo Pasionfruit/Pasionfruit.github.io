@@ -46,7 +46,8 @@ export function useMeals(date: string, enabled: boolean, refreshKey: number) {
   }
 }
 
-export type WorkoutSlot = PlannedWorkout & { label: string }
+/** `field` is the training-log column the slot lives in; `completed` is a tick made by hand (Garmin shows as `activity`). */
+export type WorkoutSlot = PlannedWorkout & { label: string; field: 'morning' | 'evening'; completed: boolean }
 
 /** The first line of a stored workout as plain text: "Legs", "Run · 5 mi". */
 export function workoutTitle(value: string) {
@@ -80,13 +81,19 @@ export function useTraining(date: string, refreshKey: number) {
   }, [refreshKey])
 
   const { slots, unplanned } = useMemo(() => {
+    const row = trainingRows.find((entry) => toDateOnlyKey(entry.date) === date)
     const paired = pairPlanWithGarmin(
-      trainingRows.find((row) => toDateOnlyKey(row.date) === date),
-      garminRows.filter((row) => String(row.date ?? '').slice(0, 10) === date),
+      row,
+      garminRows.filter((entry) => String(entry.date ?? '').slice(0, 10) === date),
     )
     return {
       slots: paired.planned
-        .map((slot, index) => ({ ...slot, label: index === 0 ? 'Morning' : 'Evening' }))
+        .map((slot, index): WorkoutSlot => ({
+          ...slot,
+          label: index === 0 ? 'Morning' : 'Evening',
+          field: index === 0 ? 'morning' : 'evening',
+          completed: Boolean(index === 0 ? row?.completed_morning : row?.completed_evening),
+        }))
         .filter((slot) => slot.isPlanned),
       unplanned: paired.unplanned,
     }
