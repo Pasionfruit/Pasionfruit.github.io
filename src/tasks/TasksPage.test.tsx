@@ -606,4 +606,23 @@ describe('editing a task and revising', () => {
     expect(within(panel).getByText(/Sign in as admin/)).toBeTruthy()
     expect(within(panel).getByRole('button', { name: 'Chores' })).toBeTruthy()
   })
+  it('pages birthdays by month', async () => {
+    const user = userEvent.setup()
+    api.listLocalTasks.mockResolvedValue([
+      task('m', { title: 'Mum birthday', section: 'etc', due: '2027-03-04', repeat: { unit: 'year', every: 1 } }),
+      task('j', { title: 'Jo birthday', section: 'etc', due: '2027-04-09', repeat: { unit: 'year', every: 1 } }),
+    ])
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Revise' }))
+    const panel = screen.getByRole('region', { name: 'Revise' })
+    await user.click(within(panel).getByRole('button', { name: 'Birthdays and events' }))
+
+    const label = () => within(panel).getByRole('group', { name: 'Month' }).querySelector('strong')!.textContent
+    expect(label()).toBe('March')
+    expect(within(panel).queryByText('Jo birthday')).toBeNull()
+    await user.click(within(panel).getByRole('button', { name: 'Next month' }))
+    expect(label()).toBe('April')
+    expect(within(panel).getByText('Jo birthday')).toBeTruthy()
+    expect(within(panel).queryByText('Mum birthday')).toBeNull()
+  })
 })

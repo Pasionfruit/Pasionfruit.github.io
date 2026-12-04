@@ -144,10 +144,11 @@ export function TasksPage({ trainingEditor }: { trainingEditor?: (close: () => v
             type="button"
             className={`tasks-filter${isRevising ? ' is-active' : ''}`}
             aria-pressed={isRevising}
+            aria-label="Revise"
+            title="Revise"
             onClick={() => setIsRevising((value) => !value)}
           >
             <Pencil size={14} aria-hidden="true" />
-            <span>Revise</span>
           </button>
           <button
             type="button"

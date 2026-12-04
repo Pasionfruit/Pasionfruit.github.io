@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react'
-import { Repeat } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Repeat } from 'lucide-react'
 import { ChoresCard } from '../admin/chores/ChoresCard'
 import type { LocalTask, TaskSection } from '../data/localTasks/client'
-import { formatDayLabel } from '../data/todoist/dates'
+import { formatDayLabel, todayKey } from '../data/todoist/dates'
 import { AddLocalTaskForm } from './AddLocalTaskForm'
 import { EditLocalTaskForm } from './EditLocalTaskForm'
 import { repeatLabel } from './parseTask'
@@ -38,6 +38,41 @@ function ReviseRow({ task, store }: { task: LocalTask; store: LocalTasksStore })
         ) : null}
       </span>
     </li>
+  )
+}
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+/** Month (0-11) of a due date. */
+const monthOf = (due: string) => Number(due.slice(5, 7)) - 1
+
+/** The month of the next yearly event from today, so the first page is the one coming up. */
+function upcomingMonth(events: LocalTask[]): number {
+  const today = todayKey().slice(5)
+  const yearly = events.filter((task) => task.repeat?.unit === 'year').map((task) => monthDay(task.due)).sort()
+  const next = yearly.find((value) => value >= today) ?? yearly[0] ?? today
+  return Number(next.slice(0, 2)) - 1
+}
+
+/** Birthdays and events one month at a time; monthly repeats appear on every page. */
+function ReviseEvents({ events, store }: { events: LocalTask[]; store: LocalTasksStore }) {
+  const [picked, setPicked] = useState<number | null>(null)
+  const month = picked ?? upcomingMonth(events)
+  const shown = events.filter((task) => task.repeat?.unit === 'month' || monthOf(task.due) === month)
+  const step = (by: number) => setPicked((month + by + 12) % 12)
+  return (
+    <>
+      <div className="revise-month" role="group" aria-label="Month">
+        <button type="button" className="tasks-refresh" aria-label="Previous month" onClick={() => step(-1)}>
+          <ChevronLeft size={14} aria-hidden="true" />
+        </button>
+        <strong className="revise-month-label" aria-live="polite">{MONTHS[month]}</strong>
+        <button type="button" className="tasks-refresh" aria-label="Next month" onClick={() => step(1)}>
+          <ChevronRight size={14} aria-hidden="true" />
+        </button>
+      </div>
+      <ReviseTasks tasks={shown} store={store} section="etc" empty={`Nothing in ${MONTHS[month]}.`} />
+    </>
   )
 }
 
@@ -105,7 +140,7 @@ export function RevisePanel({
 
       {area === 'chores' ? <ChoresCard title="Recurring chores" onChange={onChoresChanged} /> : null}
       {area === 'events' ? (
-        <ReviseTasks tasks={events} store={store} section="etc" empty="No birthdays or yearly events yet." />
+        <ReviseEvents events={events} store={store} />
       ) : null}
       {area === 'training' ? (
         training ?? <p className="tasks-empty">Sign in as admin to change the training plan.</p>
