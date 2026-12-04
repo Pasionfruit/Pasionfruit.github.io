@@ -44,7 +44,8 @@ export function workoutOneLine(value: string | undefined): string {
 
 // ── Pasted plans ─────────────────────────────────────────────────────────────
 
-export type PlanDay = { weekday: number; morning: string; evening: string }
+/** `monthDay` is the date number when the day cell carries one, as in "Mon 30". */
+export type PlanDay = { weekday: number; monthDay?: number; morning: string; evening: string }
 export type ParsedPlan = { days: PlanDay[]; skipped: string[]; error?: string }
 
 const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
@@ -52,6 +53,13 @@ const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 /** 0 = Sunday, matching Date.getDay(); -1 when the cell is not a weekday. */
 export function weekdayIndex(cell: string): number {
   return WEEKDAYS.indexOf(cell.replace(/\*/g, '').trim().toLowerCase().slice(0, 3))
+}
+
+/** The date number in a day cell: 30 for "Mon 30" or "Mon, Nov 30"; undefined for a bare weekday. */
+export function dayOfMonth(cell: string): number | undefined {
+  const match = /\b(\d{1,2})(?:st|nd|rd|th)?\s*$/i.exec(cell.replace(/\*/g, '').trim())
+  const value = match ? Number(match[1]) : 0
+  return value >= 1 && value <= 31 ? value : undefined
 }
 
 function splitRow(line: string): string[] {
@@ -191,8 +199,10 @@ export function parseWorkoutTable(text: string): ParsedPlan {
     }
     columns = {
       day: find(/\bday\b/, 0),
-      morning: find(/morning|\bam\b/, 1),
-      evening: find(/afternoon|evening|night|\bpm\b/, 2),
+      // "Endurance / Strength" headers: endurance fills the morning slot, strength the evening one,
+      // the order the plan has used since Week 5.
+      morning: find(/morning|\bam\b|endurance/, 1),
+      evening: find(/afternoon|evening|night|\bpm\b|strength/, 2),
     }
     body = rows.slice(1)
   }
@@ -206,7 +216,13 @@ export function parseWorkoutTable(text: string): ParsedPlan {
       skipped.push(cells[columns.day] || '(blank day)')
       continue
     }
-    days.push({ weekday, morning: cleanCell(cells[columns.morning]), evening: cleanCell(cells[columns.evening]) })
+    const monthDay = dayOfMonth(cells[columns.day] ?? '')
+    days.push({
+      weekday,
+      ...(monthDay ? { monthDay } : {}),
+      morning: cleanCell(cells[columns.morning]),
+      evening: cleanCell(cells[columns.evening]),
+    })
   }
 
   if (days.length === 0) {
@@ -232,6 +248,14 @@ export function assignPlanDates(days: PlanDay[], from: Date): Array<PlanDay & { 
   const occurrences = new Map<number, number>()
 
   return days.map((day) => {
+    if (day.monthDay) {
+      // "Mon 30" names its own date: the Monday the 30th, from a week back to about two months ahead.
+      for (let offset = -7; offset <= 62; offset += 1) {
+        const candidate = new Date(start)
+        candidate.setDate(start.getDate() + offset)
+        if (candidate.getDay() === day.weekday && candidate.getDate() === day.monthDay) return { ...day, date: candidate }
+      }
+    }
     const occurrence = occurrences.get(day.weekday) ?? 0
     const offset = (day.weekday - start.getDay() + 7) % 7 + occurrence * 7
     const date = new Date(start)

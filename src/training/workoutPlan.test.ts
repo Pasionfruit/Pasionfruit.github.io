@@ -240,6 +240,35 @@ describe('assignPlanDates', () => {
   })
 })
 
+describe('Endurance / Strength tables with dated days', () => {
+  const PASTED = [
+    'Day\tEndurance Training\tStrength Training',
+    'Mon 30\t• Rest\n\n• 20 min easy walk\n\n• 10 min mobility\tRest',
+    'Tue 1\t• 20–25 min easy Zone 1–2 bike\n\n• Comfortable cadence\tChest & Back (light)\n\n• Bench press: 2 × 12\n\n• Rest: 60–90 sec',
+    'Wed 2\t• 20 min easy walk\n\n• 10 min mobility\tRest',
+  ].join('\n')
+
+  it('reads endurance as the first workout and strength as the second', () => {
+    const { days, error } = parseWorkoutTable(PASTED)
+    expect(error).toBeUndefined()
+    expect(days.map((d) => [d.weekday, d.monthDay])).toEqual([[1, 30], [2, 1], [3, 2]])
+    expect(days[0].morning).toBe('• Rest\n• 20 min easy walk\n• 10 min mobility')
+    expect(days[0].evening).toBe('Rest')
+    expect(days[1].evening).toBe('Chest & Back (light)\n• Bench press: 2 × 12\n• Rest: 60–90 sec')
+  })
+
+  it('swaps the slots when the header lists strength first', () => {
+    const { days } = parseWorkoutTable('Day\tStrength\tEndurance\nMon 30\tLegs\tEasy run')
+    expect(days[0]).toMatchObject({ morning: 'Easy run', evening: 'Legs' })
+  })
+
+  it('puts "Mon 30" on Nov 30 even when pasted later that week', () => {
+    const { days } = parseWorkoutTable(PASTED)
+    const dated = assignPlanDates(days, day(2026, 11, 4))
+    expect(dated.map((d) => d.date)).toEqual([day(2026, 10, 30), day(2026, 11, 1), day(2026, 11, 2)])
+  })
+})
+
 describe('workoutLines / workoutOneLine', () => {
   it('splits a stored workout into a bold title and bullet items', () => {
     const lines = workoutLines('**Easy swim**\n• 100m breast\n- 4×50m free')

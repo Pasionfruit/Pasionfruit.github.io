@@ -92,6 +92,7 @@ import {
   toDateOnlyKey,
 } from './training/workoutsOfDay'
 import { assignPlanDates, parseWorkoutTable } from './training/workoutPlan'
+import { mergeTrainingLog } from './training/trainingPlan'
 import {
   adminDashboards,
   adminDashboardsById,
@@ -396,7 +397,7 @@ function AdminBarePage({ dashboard, children }: { dashboard: AdminDashboardId; c
 function AdminTasksPage({ googleIdToken = '' }: { googleIdToken?: string }) {
   return (
     <AdminBarePage dashboard="tasks">
-      <TasksPage trainingEditor={(close) => <PastePlanPanel idToken={googleIdToken} onClose={close} />} />
+      <TasksPage trainingEditor={() => <TrainingDaysEditor idToken={googleIdToken} />} />
     </AdminBarePage>
   )
 }
@@ -2522,6 +2523,183 @@ function PastePlanPanel({ idToken, onClose }: { idToken: string; onClose: () => 
           {isSaving ? 'Saving…' : 'Save plan'}
         </button>
       </div>
+    </div>
+  )
+}
+
+/**
+ * Revise > Training: the next seven days, each with its two workouts, editable one day at a time.
+ * Days with no saved row show the plan's workout, so a save writes what is on screen. Paste plan
+ * fills the boxes (a "Mon 30" day lands on its own date) and nothing is written until a day is saved.
+ */
+function TrainingDaysEditor({ idToken }: { idToken: string }) {
+  const weekDates = useMemo(() => getResetWeekDates(), [])
+  const keyOf = (date: Date) => toDateOnlyKey(date.toISOString())
+  const [saved, setSaved] = useState<Record<string, WeeklyWorkoutDraft>>({})
+  const [drafts, setDrafts] = useState<Record<string, WeeklyWorkoutDraft>>({})
+  const [isLoading, setIsLoading] = useState(true)
+  const [busy, setBusy] = useState('')
+  const [message, setMessage] = useState('')
+  const [isPasting, setIsPasting] = useState(false)
+  const [pasteText, setPasteText] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    void getTrainingRecords()
+      .catch(() => [] as TrainingRecord[])
+      .then((rows) => {
+        if (cancelled) return
+        const byDate = new Map(mergeTrainingLog(rows).map((row) => [toDateOnlyKey(row.date), row]))
+        const next: Record<string, WeeklyWorkoutDraft> = {}
+        for (const date of weekDates) {
+          const row = byDate.get(keyOf(date))
+          next[keyOf(date)] = { morning: row?.morning_workout ?? '', evening: row?.evening_workout ?? '' }
+        }
+        setSaved(next)
+        setDrafts(next)
+        setIsLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [weekDates])
+
+  const isChanged = (key: string) =>
+    (drafts[key]?.morning ?? '').trim() !== (saved[key]?.morning ?? '').trim() ||
+    (drafts[key]?.evening ?? '').trim() !== (saved[key]?.evening ?? '').trim()
+
+  function edit(key: string, field: keyof WeeklyWorkoutDraft, value: string) {
+    setDrafts((current) => ({ ...current, [key]: { ...(current[key] ?? { morning: '', evening: '' }), [field]: value } }))
+  }
+
+  function fillFromPaste() {
+    const parsed = parseWorkoutTable(pasteText)
+    if (parsed.error) {
+      setMessage(parsed.error)
+      return
+    }
+    const shown = new Set(weekDates.map(keyOf))
+    const updates: Record<string, WeeklyWorkoutDraft> = {}
+    const past: string[] = []
+    for (const day of assignPlanDates(parsed.days, weekDates[0])) {
+      if (shown.has(keyOf(day.date))) updates[keyOf(day.date)] = { morning: day.morning, evening: day.evening }
+      else past.push(day.date.toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' }))
+    }
+    const count = Object.keys(updates).length
+    setDrafts((current) => ({ ...current, ...updates }))
+    setMessage(
+      [
+        count ? `Filled ${count} day${count === 1 ? '' : 's'}. Save each day you want to keep.` : 'Nothing landed in the seven days shown.',
+        past.length ? `Skipped ${past.join(', ')}: outside the seven days shown.` : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
+    )
+    if (count) {
+      setPasteText('')
+      setIsPasting(false)
+    }
+  }
+
+  async function saveDay(date: Date) {
+    const key = keyOf(date)
+    const draft = drafts[key]
+    if (!draft || busy) return
+    setBusy(key)
+    setMessage('')
+    try {
+      await upsertTrainingRecord(idToken, {
+        date: toSheetDateString(date),
+        morningWorkout: draft.morning.trim(),
+        eveningWorkout: draft.evening.trim(),
+      })
+      setSaved((current) => ({ ...current, [key]: draft }))
+      setMessage(`Saved ${date.toLocaleDateString('en-US', { weekday: 'long' })}.`)
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Unable to save the day')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  if (!idToken) return <p className="tasks-empty">Sign in as admin to change the training plan.</p>
+
+  return (
+    <div className="training-days">
+      <div className="training-days-head">
+        <span className="sheets-meta">Next seven days. Morning and evening workouts.</span>
+        <button type="button" className="secondary-action" aria-expanded={isPasting} onClick={() => setIsPasting((value) => !value)}>
+          Paste plan
+        </button>
+      </div>
+
+      {isPasting ? (
+        <div className="weekly-paste">
+          <label htmlFor="training-days-paste">
+            Paste a Day / Endurance / Strength table (or Morning / Evening). A day like &quot;Mon 30&quot; goes to that date.
+          </label>
+          <textarea
+            id="training-days-paste"
+            className="sheets-input"
+            rows={7}
+            value={pasteText}
+            placeholder={PASTE_PLACEHOLDER}
+            onChange={(event) => setPasteText(event.target.value)}
+          />
+          <div className="weekly-paste-actions">
+            <button type="button" className="secondary-action" onClick={() => { setIsPasting(false); setPasteText('') }}>
+              Cancel
+            </button>
+            <button type="button" className="secondary-action" onClick={fillFromPaste} disabled={!pasteText.trim()}>
+              Fill days
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {message ? (
+        <p className="sheets-meta" role="status">
+          {message}
+        </p>
+      ) : null}
+
+      {isLoading ? <p className="sheets-meta">Loading workouts…</p> : null}
+      {!isLoading
+        ? weekDates.map((date) => {
+            const key = keyOf(date)
+            const draft = drafts[key] ?? { morning: '', evening: '' }
+            const weekday = date.toLocaleDateString('en-US', { weekday: 'long' })
+            return (
+              <section key={key} className="training-day" aria-label={weekday}>
+                <header className="training-day-head">
+                  <strong>{weekday}</strong>
+                  <span className="sheets-meta">{date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+                  <button
+                    type="button"
+                    className="secondary-action"
+                    aria-label={`Save ${weekday}`}
+                    onClick={() => void saveDay(date)}
+                    disabled={!isChanged(key) || Boolean(busy)}
+                  >
+                    {busy === key ? 'Saving…' : 'Save'}
+                  </button>
+                </header>
+                {(['morning', 'evening'] as const).map((field) => (
+                  <label key={field} className="training-day-field">
+                    <span>{field === 'morning' ? 'Morning' : 'Evening'}</span>
+                    <textarea
+                      className="sheets-input"
+                      aria-label={`${weekday} ${field} workout`}
+                      rows={Math.max(2, draft[field].split('\n').length)}
+                      value={draft[field]}
+                      onChange={(event) => edit(key, field, event.target.value)}
+                    />
+                  </label>
+                ))}
+              </section>
+            )
+          })
+        : null}
     </div>
   )
 }

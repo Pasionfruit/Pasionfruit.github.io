@@ -6428,3 +6428,12 @@ button svg,
   margin: auto 0 0;
   padding-top: 0.6rem;
 }
+
+/* Revise > Training: one block per day, two workout boxes each. */
+.training-days { display: grid; gap: 10px; }
+.training-days-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.training-day { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--border, rgba(0, 0, 0, 0.1)); border-radius: 16px; }
+.training-day-head { display: flex; align-items: center; gap: 8px; }
+.training-day-head button { margin-left: auto; }
+.training-day-field { display: grid; gap: 3px; font-size: 0.78rem; }
+.training-day-field textarea { width: 100%; }
