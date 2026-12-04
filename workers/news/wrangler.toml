@@ -5,7 +5,7 @@ compatibility_flags = ["nodejs_compat"]
 
 [vars]
 # Origins allowed to call the worker, comma separated (same list as db and ace).
-ALLOWED_ORIGINS = "https://abepasion.com,https://www.abepasion.com,http://localhost:5173,http://localhost:5174,http://localhost:5175"
+ALLOWED_ORIGINS = "https://abepasion.com,https://www.abepasion.com,http://localhost:5173,http://localhost:5174,http://localhost:5175,https://mrpasionfruit-desktop.tail48163e.ts.net"
 
 # No secrets. Callers are verified by the db Worker's /auth/verify through this
 # binding, so the auth secrets live only on db and ace. Deploy db first.
