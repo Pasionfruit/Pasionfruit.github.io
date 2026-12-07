@@ -6,7 +6,7 @@ compatibility_date = "2026-01-01"
 # Origins allowed to call the worker, comma separated.
 # Vite's dev server defaults to 5173 and increments when that port is taken,
 # so the first few are listed rather than just the default.
-ALLOWED_ORIGINS = "https://abepasion.com,https://www.abepasion.com,http://localhost:5173,http://localhost:5174,http://localhost:5175,https://mrpasionfruit-desktop.tail48163e.ts.net"
+ALLOWED_ORIGINS = "https://me.abepasion.com,http://localhost:5173,http://localhost:5174,http://localhost:5175,https://mrpasionfruit-desktop.tail48163e.ts.net"
 
 # Everything else is a secret — set with `npx wrangler secret put NAME`:
 #   OLLAMA_URL            https://ace-tunnel.abepasion.com   (the tunnel hostname)

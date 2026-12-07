@@ -33,7 +33,7 @@ const TOKEN_INFO = 'https://oauth2.googleapis.com/tokeninfo?id_token='
 export function createHttp({ methods = 'GET, POST, OPTIONS' } = {}) {
   function corsHeaders(request, env) {
     const origin = request.headers.get('Origin') ?? ''
-    const allowed = (env.ALLOWED_ORIGINS ?? 'https://abepasion.com')
+    const allowed = (env.ALLOWED_ORIGINS ?? 'https://me.abepasion.com')
       .split(',')
       .map((value) => value.trim())
       .filter(Boolean)

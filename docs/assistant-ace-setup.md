@@ -83,7 +83,7 @@ running. `npm run dev` uses port 5173 unless it is taken, in which case Vite
 prints the one it actually picked; add that origin if it differs:
 
 ```powershell
-setx OLLAMA_ORIGINS "https://abepasion.com,http://localhost:5173,http://localhost:5174"
+setx OLLAMA_ORIGINS "https://me.abepasion.com,http://localhost:5173,http://localhost:5174"
 ```
 
 ## A3. Point the site at it

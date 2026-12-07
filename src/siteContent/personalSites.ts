@@ -65,8 +65,8 @@ export const personalSiteEntries: PersonalSiteEntry[] = [
     status: 'live',
   },
   {
-    name: 'abepasion.com',
-    url: 'https://pasionfruit.github.io',
+    name: 'me.abepasion.com',
+    url: 'https://me.abepasion.com',
     tagline: 'This site',
     description:
       'This site: React and TypeScript on GitHub Pages, backed by Google Sheets and Apps Script, with daily training and health syncs and a private admin side.',

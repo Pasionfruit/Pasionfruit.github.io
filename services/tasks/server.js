@@ -49,7 +49,7 @@ const DATA_FILE = resolve(process.env.TASKS_FILE ?? join(here, 'data', 'tasks.js
 const BLOCKS_FILE = resolve(process.env.BLOCKS_FILE ?? join(dirname(DATA_FILE), 'blocks.json'))
 // Recurring chores, in the same volume.
 const CHORES_FILE = resolve(process.env.CHORES_FILE ?? join(dirname(DATA_FILE), 'chores.json'))
-const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? 'https://abepasion.com,http://localhost:5173')
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? 'https://me.abepasion.com,http://localhost:5173')
   .split(',')
   .map((value) => value.trim().replace(/\/+$/, ''))
   .filter(Boolean)
