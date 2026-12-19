@@ -123,7 +123,7 @@ import type {
   TrainingRecord,
 } from './data/sheets/types'
 import { warmupAppsScript } from './data/sheets/client'
-import { getServerStatus, startServer } from './minecraft/api'
+import { ApiError, getServerStatus, startServer, storedPassword } from './minecraft/api'
 
 type ThemeMode = 'light' | 'dark'
 type UserProfile = 'guest' | 'admin'
@@ -3272,7 +3272,13 @@ function LoginPage({
 
 const MC_DOC_URL    = 'https://docs.google.com/document/d/1yUUUDR1jYHLBj_nu-0Rqnf9_e5c3vfgSlqXv8i2Eegw/edit?tab=t.0'
 
-type McServerStatus = { online: boolean; players?: { online: number; max: number }; version?: string }
+type McServerStatus = {
+  online: boolean
+  /** The PC the server runs on is off or asleep, so it cannot be started. */
+  pcOff?: boolean
+  players?: { online: number; max: number }
+  version?: string
+}
 
 /**
  * The Gaming section of the home page: how to connect, plus live server status
@@ -3295,6 +3301,7 @@ function MinecraftServerCards() {
       const data = await getServerStatus()
       setSrvStatus({
         online: data.online,
+        pcOff: data.state === 'pc-off',
         players:
           typeof data.players === 'number'
             ? { online: data.players, max: data.maxPlayers ?? 0 }
@@ -3338,16 +3345,29 @@ function MinecraftServerCards() {
 
     if (isStarting) return
 
+    const password = storedPassword()
+    if (!password) {
+      setToast('Enter the password on the control dashboard first.')
+      return
+    }
+
     setIsStarting(true)
     setToast('')
 
     try {
-      await startServer()
+      await startServer(password)
       setCooldown(START_COOLDOWN_SECONDS)
       setToast('Start requested! — it usually takes a minute or two.')
       await checkServerStatus()
     } catch (error) {
-      setToast(error instanceof Error ? error.message : 'Could not reach the server manager.')
+      if (error instanceof ApiError && error.code === 'wrong-password') {
+        setToast('The saved password no longer works. Enter it again on the control dashboard.')
+      } else if (error instanceof ApiError && error.code === 'pc-off') {
+        setToast('The PC is off, so the server can’t be started.')
+        await checkServerStatus()
+      } else {
+        setToast(error instanceof Error ? error.message : 'Could not reach the server manager.')
+      }
     } finally {
       setIsStarting(false)
     }
@@ -3391,7 +3411,7 @@ function MinecraftServerCards() {
           <div className="mc-srvstatus-body">
             <div className={`mc-srv-badge ${srvStatus.online ? 'mc-srv-badge--on' : 'mc-srv-badge--off'}`}>
               <span className="mc-srv-dot" />
-              {srvStatus.online ? 'Online' : 'Offline'}
+              {srvStatus.online ? 'Online' : srvStatus.pcOff ? 'PC is off' : 'Offline'}
             </div>
             {srvStatus.online && srvStatus.players != null && (
               <span className="mc-srv-players">{srvStatus.players.online} / {srvStatus.players.max} players</span>
@@ -3413,11 +3433,13 @@ function MinecraftServerCards() {
         <p className="mc-card-body">
           {srvStatus?.online
             ? 'The server is online — join now!'
-            : 'Start, stop, and monitor the server from the control dashboard.'}
+            : srvStatus?.pcOff
+              ? 'The PC it runs on is off or asleep, so it can’t be started right now.'
+              : 'Start and monitor the server from the control dashboard.'}
         </p>
 
         <div className="mc-doc-footer mc-start-row">
-          {srvStatus && !srvStatus.online ? (
+          {srvStatus && !srvStatus.online && !srvStatus.pcOff ? (
             <button
               type="button"
               className="mc-doc-link"

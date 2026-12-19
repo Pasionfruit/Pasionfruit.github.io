@@ -6,12 +6,17 @@ import '../admin/admin.css'
 import './minecraft.css'
 import {
   ApiError,
+  getRole,
   getServerLogs,
   getServerMetrics,
   getServerStatus,
   restartServer,
   startServer,
   stopServer,
+  storedPassword,
+  storePassword,
+  type DownState,
+  type Role,
   type ServerMetrics,
   type ServerStatus,
 } from './api'
@@ -30,7 +35,11 @@ const statusEl = requireEl<HTMLElement>('server-status')
 const playersEl = requireEl<HTMLElement>('server-players')
 const versionEl = requireEl<HTMLElement>('server-version')
 const bannerEl = requireEl<HTMLParagraphElement>('connectivity-banner')
+const noteEl = requireEl<HTMLParagraphElement>('server-note')
 const messageEl = requireEl<HTMLParagraphElement>('action-message')
+const passwordForm = requireEl<HTMLFormElement>('password-form')
+const passwordInput = requireEl<HTMLInputElement>('password-input')
+const consoleCard = requireEl<HTMLElement>('console-card')
 const consoleEl = requireEl<HTMLPreElement>('console-window')
 const cpuEl = requireEl<HTMLElement>('metric-cpu')
 const ramEl = requireEl<HTMLElement>('metric-ram')
@@ -38,6 +47,7 @@ const uptimeEl = requireEl<HTMLElement>('metric-uptime')
 const startBtn = requireEl<HTMLButtonElement>('btn-start')
 const restartBtn = requireEl<HTMLButtonElement>('btn-restart')
 const stopBtn = requireEl<HTMLButtonElement>('btn-stop')
+const lockBtn = requireEl<HTMLButtonElement>('btn-lock')
 
 type ActionName = 'start' | 'restart' | 'stop'
 
@@ -47,6 +57,21 @@ const BUTTON_LABELS: Record<ActionName, { idle: string; busy: string }> = {
   stop: { idle: 'Stop Server', busy: 'Stopping…' },
 }
 
+const DOWN: Record<DownState, { status: string; note: string }> = {
+  'pc-off': {
+    status: 'PC is off',
+    note: 'The PC this server runs on is off or asleep. It can’t be started until the PC is back on.',
+  },
+  'manager-down': {
+    status: 'PC not ready',
+    note: 'The PC is on, but the part that starts the server isn’t running.',
+  },
+  unreachable: {
+    status: 'Can’t reach the PC',
+    note: 'Something is wrong between this page and the PC, so it may or may not be on.',
+  },
+}
+
 // ── State ─────────────────────────────────────────────────────────────────
 
 let backendReachable = false
@@ -54,6 +79,21 @@ let activeAction: ActionName | null = null
 let isStarting = false
 let lastStatus: ServerStatus | null = null
 let lastLogSignature: string | null = null
+/** What the entered password allows. Null until one has been accepted. */
+let role: Role | null = null
+let password = storedPassword()
+
+function rememberPassword(value: string) {
+  password = value
+  storePassword(value)
+}
+
+function forgetPassword() {
+  role = null
+  rememberPassword('')
+  lastLogSignature = null
+  consoleEl.textContent = ''
+}
 
 // ── UI updates ────────────────────────────────────────────────────────────
 
@@ -73,9 +113,30 @@ function setStatusValue(kind: 'online' | 'busy' | 'offline' | null, label: strin
   statusEl.append(label)
 }
 
+function downState(): DownState | null {
+  const state = lastStatus?.state
+  return state === 'pc-off' || state === 'manager-down' || state === 'unreachable' ? state : null
+}
+
+function setNote(text: string) {
+  // Only touch it when it changes, so screen readers are not told again every poll.
+  if (noteEl.textContent !== text) noteEl.textContent = text
+  noteEl.hidden = !text
+}
+
 function renderStatus() {
+  const down = backendReachable ? downState() : null
+  setNote(down ? DOWN[down].note : '')
+
   if (!backendReachable) {
     setStatusValue(null, '—')
+    playersEl.textContent = '— / —'
+    versionEl.textContent = '—'
+    return
+  }
+
+  if (down) {
+    setStatusValue('offline', DOWN[down].status)
     playersEl.textContent = '— / —'
     versionEl.textContent = '—'
     return
@@ -130,14 +191,23 @@ function renderConsole(lines: string[]) {
   consoleEl.scrollTop = consoleEl.scrollHeight
 }
 
+function renderAccess() {
+  const owner = role === 'owner'
+  passwordForm.hidden = role !== null
+  lockBtn.hidden = role === null
+  restartBtn.hidden = !owner
+  stopBtn.hidden = !owner
+  consoleCard.hidden = !owner
+}
+
 function renderButtons() {
   const online = Boolean(lastStatus?.online)
   const transitioning = isStarting || lastStatus?.state === 'starting' || lastStatus?.state === 'stopping'
-  const blocked = !backendReachable || activeAction !== null
+  const blocked = !backendReachable || activeAction !== null || downState() !== null
 
   // Start stays available while the server is offline; Stop/Restart need a
   // running server to act on. Nothing is actionable mid-transition.
-  startBtn.disabled = blocked || transitioning || online
+  startBtn.disabled = blocked || transitioning || online || role === null
   restartBtn.disabled = blocked || transitioning || !online
   stopBtn.disabled = blocked || transitioning || !online
 
@@ -155,12 +225,35 @@ function describeError(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.kind === 'timeout') return 'Request timed out — please try again.'
     if (error.kind === 'http') {
+      if (error.code === 'wrong-password') return 'Wrong password.'
+      if (error.code === 'owner-only') return 'That needs the owner’s password.'
+      if (error.code === 'slow-down') return 'Too many tries. Wait a minute.'
+      if (error.code === 'no-passwords-set') return 'Passwords haven’t been set up yet.'
+      if (error.code === 'pc-off' || error.code === 'manager-down' || error.code === 'unreachable') {
+        return DOWN[error.code].note
+      }
       if (error.status === 429) return 'Please wait 30 seconds between server actions.'
       return `Server manager returned an error (${error.status ?? 'unknown'}).`
     }
     return 'Server manager unavailable.'
   }
   return 'Request failed — please try again.'
+}
+
+// ── Password ──────────────────────────────────────────────────────────────
+
+async function unlock(candidate: string) {
+  try {
+    role = await getRole(candidate)
+    rememberPassword(candidate)
+    messageEl.textContent = ''
+  } catch (error) {
+    // Keep a saved password through a network hiccup; drop one that is wrong.
+    if (error instanceof ApiError && error.code === 'wrong-password') forgetPassword()
+    messageEl.textContent = describeError(error)
+  }
+  renderAccess()
+  renderButtons()
 }
 
 // ── Refresh loop ──────────────────────────────────────────────────────────
@@ -193,37 +286,56 @@ async function refreshMetrics() {
 }
 
 async function refreshLogs() {
+  if (role !== 'owner') return
   try {
-    renderConsole(await getServerLogs())
+    renderConsole(await getServerLogs(password))
   } catch {
     // Keep the last known log lines on transient failures.
   }
 }
 
 async function refreshAll() {
+  // A saved password that could not be checked yet is tried again.
+  if (password && role === null) await unlock(password)
   await Promise.allSettled([refreshStatus(), refreshMetrics(), refreshLogs()])
 }
 
 // ── Event handlers ────────────────────────────────────────────────────────
 
-async function runAction(action: ActionName, requestFn: () => Promise<unknown>, onSuccess?: () => void) {
-  if (activeAction !== null || !backendReachable) return
+async function runAction(action: ActionName, requestFn: (password: string) => Promise<unknown>, onSuccess?: () => void) {
+  if (activeAction !== null || !backendReachable || role === null) return
   activeAction = action
   renderButtons()
   messageEl.textContent = ''
   try {
-    await requestFn()
+    await requestFn(password)
     onSuccess?.()
     messageEl.textContent = `${BUTTON_LABELS[action].idle} request sent.`
   } catch (error) {
+    if (error instanceof ApiError && error.code === 'wrong-password') forgetPassword()
     messageEl.textContent = describeError(error)
   } finally {
     activeAction = null
+    renderAccess()
     renderStatus()
     renderButtons()
     void refreshAll()
   }
 }
+
+passwordForm.addEventListener('submit', (event) => {
+  event.preventDefault()
+  const candidate = passwordInput.value
+  passwordInput.value = ''
+  void unlock(candidate).then(refreshLogs)
+})
+
+lockBtn.addEventListener('click', () => {
+  forgetPassword()
+  messageEl.textContent = ''
+  renderAccess()
+  renderButtons()
+})
 
 startBtn.addEventListener('click', () => {
   void runAction('start', startServer, () => {
@@ -244,6 +356,7 @@ stopBtn.addEventListener('click', () => {
 
 // ── Boot ──────────────────────────────────────────────────────────────────
 
+renderAccess()
 void refreshAll()
 setInterval(() => {
   void refreshAll()

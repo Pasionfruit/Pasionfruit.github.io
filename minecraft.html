@@ -73,11 +73,22 @@
             </div>
           </dl>
 
+          <p id="server-note" class="server-note" role="status" aria-live="polite" hidden></p>
+
+          <form id="password-form" class="password-form">
+            <label for="password-input">Password to start the server</label>
+            <input id="password-input" type="password" autocomplete="current-password" required />
+            <button type="submit" class="secondary-action">Unlock</button>
+          </form>
+
           <div class="server-controls">
             <button type="button" id="btn-start" class="primary-action" disabled>Start Server</button>
-            <button type="button" id="btn-restart" class="secondary-action" disabled>Restart Server</button>
-            <button type="button" id="btn-stop" class="secondary-action danger" disabled>Stop Server</button>
+            <button type="button" id="btn-restart" class="secondary-action" disabled hidden>Restart Server</button>
+            <button type="button" id="btn-stop" class="secondary-action danger" disabled hidden>Stop Server</button>
+            <button type="button" id="btn-lock" class="secondary-action" hidden>Forget password</button>
           </div>
+
+          <p class="server-hint">It shuts down after 5 minutes with nobody on.</p>
 
           <p id="action-message" class="action-message" role="status" aria-live="polite"></p>
         </section>
@@ -97,7 +108,7 @@
           </article>
         </section>
 
-        <section class="info-card console-card" aria-labelledby="console-heading">
+        <section id="console-card" class="info-card console-card" aria-labelledby="console-heading" hidden>
           <h2 id="console-heading" class="dashboard-card-title">Console</h2>
           <pre id="console-window" class="console-window" tabindex="0" aria-label="Latest server log lines"></pre>
         </section>

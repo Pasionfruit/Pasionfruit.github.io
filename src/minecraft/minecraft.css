@@ -83,6 +83,57 @@
   background: var(--danger);
 }
 
+/* Buttons and cards carry their own display rules, which would beat `hidden`. */
+.minecraft-dashboard [hidden] {
+  display: none;
+}
+
+.minecraft-dashboard .server-note {
+  margin: 0.75rem 0 0;
+  color: var(--text-strong);
+}
+
+.minecraft-dashboard .server-hint {
+  margin: 0.65rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.password-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.85rem;
+}
+
+.password-form label {
+  flex: 1 1 100%;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.password-form input {
+  flex: 1 1 12rem;
+  min-width: 0;
+  min-height: 2.65rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-strong);
+}
+
+.password-form input:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  outline-offset: 1px;
+}
+
+.password-form button {
+  min-height: 2.65rem;
+}
+
 .server-controls {
   display: flex;
   flex-wrap: wrap;

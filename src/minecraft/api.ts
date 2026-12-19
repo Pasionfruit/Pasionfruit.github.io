@@ -17,7 +17,32 @@ const API_KEY = (import.meta.env.VITE_API_KEY as string | undefined)?.trim() ?? 
 const GET_TIMEOUT_MS = 10_000
 const ACTION_TIMEOUT_MS = 30_000
 
-export type ServerState = 'starting' | 'online' | 'stopping' | 'offline'
+/** Why the home PC did not answer, as judged by the proxy. */
+export type DownState = 'pc-off' | 'manager-down' | 'unreachable'
+
+export type ServerState = 'starting' | 'online' | 'stopping' | 'offline' | DownState
+
+export type Role = 'friend' | 'owner'
+
+const PASSWORD_KEY = 'mc-password'
+
+/** The server password last accepted on this device, or an empty string. */
+export function storedPassword(): string {
+  try {
+    return window.localStorage.getItem(PASSWORD_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+export function storePassword(value: string): void {
+  try {
+    if (value) window.localStorage.setItem(PASSWORD_KEY, value)
+    else window.localStorage.removeItem(PASSWORD_KEY)
+  } catch {
+    // Without storage it is simply asked for again next visit.
+  }
+}
 
 export type ServerStatus = {
   online: boolean
@@ -39,22 +64,33 @@ export type ApiErrorKind = 'timeout' | 'unreachable' | 'http'
 export class ApiError extends Error {
   kind: ApiErrorKind
   status?: number
+  /** The short `error` value from the response, when it sent one. */
+  code?: string
 
-  constructor(kind: ApiErrorKind, message: string, status?: number) {
+  constructor(kind: ApiErrorKind, message: string, status?: number, code?: string) {
     super(message)
     this.name = 'ApiError'
     this.kind = kind
     this.status = status
+    this.code = code
   }
 }
 
 async function request<T>(
   path: string,
-  { method = 'GET', timeoutMs = GET_TIMEOUT_MS }: { method?: 'GET' | 'POST'; timeoutMs?: number } = {},
+  {
+    method = 'GET',
+    timeoutMs = GET_TIMEOUT_MS,
+    password,
+  }: { method?: 'GET' | 'POST'; timeoutMs?: number; password?: string } = {},
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (API_KEY) {
     headers['X-API-Key'] = API_KEY
+  }
+  if (password) {
+    // Header values must be Latin-1, so a password with other characters is encoded.
+    headers['X-Password'] = encodeURIComponent(password)
   }
 
   const controller = new AbortController()
@@ -73,7 +109,9 @@ async function request<T>(
   }
 
   if (!response.ok) {
-    throw new ApiError('http', `API error ${response.status}: ${path}`, response.status)
+    const body = (await response.json().catch(() => null)) as { error?: unknown } | null
+    const code = typeof body?.error === 'string' ? body.error : undefined
+    throw new ApiError('http', `API error ${response.status}: ${path}`, response.status, code)
   }
 
   return response.json() as Promise<T>
@@ -83,24 +121,28 @@ export function getServerStatus(): Promise<ServerStatus> {
   return request<ServerStatus>('/status')
 }
 
-export function startServer(): Promise<unknown> {
-  return request('/start', { method: 'POST', timeoutMs: ACTION_TIMEOUT_MS })
+export async function getRole(password: string): Promise<Role> {
+  return (await request<{ role: Role }>('/role', { password })).role
 }
 
-export function stopServer(): Promise<unknown> {
-  return request('/stop', { method: 'POST', timeoutMs: ACTION_TIMEOUT_MS })
+export function startServer(password: string): Promise<unknown> {
+  return request('/start', { method: 'POST', timeoutMs: ACTION_TIMEOUT_MS, password })
 }
 
-export function restartServer(): Promise<unknown> {
-  return request('/restart', { method: 'POST', timeoutMs: ACTION_TIMEOUT_MS })
+export function stopServer(password: string): Promise<unknown> {
+  return request('/stop', { method: 'POST', timeoutMs: ACTION_TIMEOUT_MS, password })
+}
+
+export function restartServer(password: string): Promise<unknown> {
+  return request('/restart', { method: 'POST', timeoutMs: ACTION_TIMEOUT_MS, password })
 }
 
 export function getServerMetrics(): Promise<ServerMetrics> {
   return request<ServerMetrics>('/metrics')
 }
 
-export async function getServerLogs(): Promise<string[]> {
-  const data = await request<unknown>('/logs')
+export async function getServerLogs(password: string): Promise<string[]> {
+  const data = await request<unknown>('/logs', { password })
   if (Array.isArray(data)) return data.map(String)
   if (data && typeof data === 'object') {
     const record = data as Record<string, unknown>
